@@ -65,7 +65,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          $v = "1.0.0"
+          $v = "1.0.1"
           Copy-Item dist/LaunchBoard.exe "artifacts/LaunchBoard-$v-win-x64.exe"
           Compress-Archive -Path dist/* -DestinationPath "artifacts/LaunchBoard-$v-win-x64-portable.zip" -Force
           Copy-Item selftest.txt artifacts/selftest.txt
@@ -78,13 +78,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v1.0.0"
+          $tag = "v1.0.1"
           $files = (Get-ChildItem artifacts | ForEach-Object { "artifacts/" + $_.Name })
           gh release view $tag *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag @files --clobber
           } else {
-            gh release create $tag @files --title "LaunchBoard 1.0.0" --notes-file NOTES.md
+            gh release create $tag @files --title "LaunchBoard 1.0.1" --notes-file NOTES.md
           }
 
       - name: Upload artifacts
