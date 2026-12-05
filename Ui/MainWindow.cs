@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Platform.Storage;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -23,7 +25,8 @@ public sealed record RenderState(
     string SearchQuery = "",
     int[]? Selected = null,
     int GhostCount = 0,
-    string Caption = "");
+    string Caption = "",
+    ItemSize Size = ItemSize.Medium);
 
 public sealed class MainWindow : Window
 {
@@ -74,6 +77,7 @@ public sealed class MainWindow : Window
         _dataPath = dataPath;
         _scale = LayoutEngine.ClampScale(store.Settings.Scale <= 0 ? 1.0 : store.Settings.Scale);
         _p = Palette.For(store.Settings.Theme);
+        _pinned = store.Settings.Pinned;
 
         Title = "LaunchBoard";
         SystemDecorations = SystemDecorations.None;
@@ -97,6 +101,7 @@ public sealed class MainWindow : Window
 
         _titleBar = BuildTitleBar();
         _searchShell = BuildSearchRow();
+        _canvas.PointerPressed += OnCanvasPressed;
 
         Content = BuildRoot();
         _ready = true;
@@ -104,6 +109,9 @@ public sealed class MainWindow : Window
     }
 
     private bool Rtl => I18n.IsRtl(_store.Settings.Language);
+
+    /// <summary>Cell metrics for the active page: its own item size times the zoom.</summary>
+    private Metrics M => LayoutEngine.Metrics(_scale, _store.Active.Size);
     private string L(string key) => I18n.T(_store.Settings.Language, key);
 
     private Control BuildRoot()
@@ -165,7 +173,7 @@ public sealed class MainWindow : Window
         _caption.TextTrimming = TextTrimming.CharacterEllipsis;
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(IconButton(Glyphs.Pin, L("pin"), () => { _pinned = !_pinned; RefreshStatus(); }));
+        right.Children.Add(IconButton(Glyphs.Pin, L("pin"), TogglePin));
         right.Children.Add(IconButton(Glyphs.Gear, L("settings"), OpenSettings));
         right.Children.Add(IconButton(Glyphs.Close, L("close"), Hide));
 
@@ -318,7 +326,7 @@ public sealed class MainWindow : Window
     private void RefreshChromeText()
     {
         if (Application.Current is not null)
-            Application.Current.RequestedThemeVariant = _store.Settings.Theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
+            Application.Current.RequestedThemeVariant = _store.Settings.Theme is "light" or "sand" ? ThemeVariant.Light : ThemeVariant.Dark;
 
         ApplyDirection();
         _titleText.Text = L("app.name");
@@ -420,7 +428,13 @@ public sealed class MainWindow : Window
         rename.Click += (_, _) => RenamePage(index);
         var del = new MenuItem { Header = L("page.delete") };
         del.Click += (_, _) => DeletePage(index);
+        var sort = new MenuItem { Header = L("menu.sort") };
+        sort.Click += (_, _) => SortItems();
+        var launchAll = new MenuItem { Header = L("menu.launch.all") };
+        launchAll.Click += (_, _) => LaunchAllInPage();
         menu.Items.Add(rename);
+        menu.Items.Add(sort);
+        menu.Items.Add(launchAll);
         menu.Items.Add(del);
         menu.Open(_tabs);
     }
@@ -430,7 +444,7 @@ public sealed class MainWindow : Window
         _canvas.Children.Clear();
         _tiles.Clear();
         var page = _store.Active;
-        var m = LayoutEngine.Metrics(_scale);
+        var m = M;
         var rows = Math.Max(1, _store.Settings.Rows);
         var cols = Math.Max(1, _store.Settings.Columns);
 
@@ -465,16 +479,35 @@ public sealed class MainWindow : Window
             ClipToBounds = true
         };
 
+        if (item.IsEmpty)
+        {
+            var blank = new Border
+            {
+                Width = m.Button,
+                Height = m.Button,
+                CornerRadius = new CornerRadius(m.Radius),
+                Background = _p.B(_p.Window),
+                BorderBrush = _p.B(_p.Line),
+                BorderThickness = new Thickness(1),
+                Cursor = new Cursor(StandardCursorType.Hand)
+            };
+            Canvas.SetLeft(blank, m.Pad + col * m.Cell);
+            Canvas.SetTop(blank, m.Pad + row * m.Cell);
+            blank.PointerPressed += (_, e) => OnTilePressed(e, item, index);
+            return blank;
+        }
+
         var iconBox = new Border
         {
-            Width = m.Button * 0.44, Height = m.Button * 0.44,
-            CornerRadius = new CornerRadius(m.Button * 0.16),
-            Background = new SolidColorBrush(Color.FromArgb(38, accent.R, accent.G, accent.B)),
+            Width = m.Button * 0.40, Height = m.Button * 0.40,
+            CornerRadius = new CornerRadius(m.Button * 0.14),
+            Background = Brushes.Transparent,
             HorizontalAlignment = HorizontalAlignment.Center,
             Child = Glyphs.Make(Glyphs.For(item.Kind), new SolidColorBrush(accent), m.Icon, Math.Max(1.4, 1.9 * _scale))
         };
 
-        var realIcon = Platform.IconCache.Get(item.Target);
+        var iconPath = string.IsNullOrWhiteSpace(item.IconPath) ? item.Target : item.IconPath;
+        var realIcon = item.IsSpecial || item.IsEmpty ? null : Platform.IconCache.Get(PathTools.Resolve(iconPath));
         if (realIcon is not null)
         {
             iconBox.Child = new Image
@@ -549,6 +582,13 @@ public sealed class MainWindow : Window
 
         Canvas.SetLeft(tile, m.Pad + col * m.Cell);
         Canvas.SetTop(tile, m.Pad + row * m.Cell);
+
+        if (item.Kind == ItemKind.Folder)
+        {
+            DragDrop.SetAllowDrop(tile, true);
+            tile.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
+            tile.AddHandler(DragDrop.DropEvent, (_, e) => OnTileDrop(e, item));
+        }
 
         tile.PointerPressed += (_, e) => OnTilePressed(e, item, index);
         tile.PointerMoved += (_, e) => OnTileMoved(e, item);
@@ -678,7 +718,7 @@ public sealed class MainWindow : Window
 
     private void ShowGhost(int count)
     {
-        var m = LayoutEngine.Metrics(_scale);
+        var m = M;
         _ghost = new Border
         {
             Width = m.Button * 0.82,
@@ -736,11 +776,29 @@ public sealed class MainWindow : Window
         group.Click += (_, _) => GroupIntoSubmenu();
         var del = new MenuItem { Header = L("delete") };
         del.Click += (_, _) => DeleteSelection();
+        var dup = new MenuItem { Header = L("menu.duplicate") };
+        dup.Click += (_, _) => DuplicateSelection();
+        var sort = new MenuItem { Header = L("menu.sort") };
+        sort.Click += (_, _) => SortItems();
+        var emptyBtn = new MenuItem { Header = L("menu.insert.empty") };
+        emptyBtn.Click += (_, _) => InsertEmpty(1);
+        var emptyRow = new MenuItem { Header = L("menu.insert.row") };
+        emptyRow.Click += (_, _) => InsertEmpty(Math.Max(1, _store.Settings.Columns));
+        if (item.Kind == ItemKind.Folder)
+        {
+            var asMenu = new MenuItem { Header = L("menu.open.menu") };
+            asMenu.Click += (_, _) => ShowFolderMenu(item);
+            menu.Items.Add(asMenu);
+        }
         menu.Items.Add(open);
         menu.Items.Add(props);
         menu.Items.Add(rename);
         if (move.Items.Count > 0) menu.Items.Add(move);
         menu.Items.Add(group);
+        menu.Items.Add(dup);
+        menu.Items.Add(sort);
+        menu.Items.Add(emptyBtn);
+        menu.Items.Add(emptyRow);
         menu.Items.Add(del);
         menu.Open(this);
     }
@@ -792,7 +850,7 @@ public sealed class MainWindow : Window
         var page = _store.Active;
         var picked = page.Items.Where(i => _selected.Contains(i.Id)).ToList();
         if (picked.Count == 0) return;
-        var dialog = new TextPromptWindow(L("group.submenu"), L("kind.menu"), Rtl);
+        var dialog = new TextPromptWindow(L("group.submenu"), L("kind.menu"), Rtl, _p);
         dialog.ShowDialog<string?>(this).ContinueWith(t =>
         {
             var name = t.Result;
@@ -900,6 +958,9 @@ public sealed class MainWindow : Window
         }
 
         _footerRight.Children.Clear();
+        var sizeBtn = TextButton(SizeLabel(), CycleSize);
+        ToolTip.SetTip(sizeBtn, L("size.tip"));
+        _footerRight.Children.Add(sizeBtn);
         _footerRight.Children.Add(TextButton("\u2212", () => StepScale(-0.1)));
         _footerRight.Children.Add(TextButton($"{(int)Math.Round(_scale * 100)}%", () =>
         {
@@ -934,7 +995,7 @@ public sealed class MainWindow : Window
 
     private void ApplySize()
     {
-        var m = LayoutEngine.Metrics(_scale);
+        var m = M;
         var cols = Math.Max(1, _store.Settings.Columns);
         var rows = Math.Max(1, _store.Settings.Rows);
         var width = LayoutEngine.ContentWidth(cols, m) + 2;
@@ -947,32 +1008,30 @@ public sealed class MainWindow : Window
 
     // ---------- actions ----------
 
-    private void Launch(LauncherItem item)
+    private async void Launch(LauncherItem item)
     {
+        if (item.IsEmpty) return;
         if (item.IsMenu)
         {
             if (item.Children.Count > 0) Launch(item.Children[0]);
             return;
         }
+        if (item.IsSpecial) { RunSpecial(item); return; }
+        if (item.Kind == ItemKind.Folder && item.FolderMode == FolderOpen.Menu) { ShowFolderMenu(item); return; }
         try
         {
             item.Touch();
+            _store.NoteLaunch(item.Id);
             Save();
-            if (OperatingSystem.IsWindows())
+            var args = item.Arguments ?? "";
+            if (args.Contains("<clipboard>")) args = args.Replace("<clipboard>", await ClipboardText());
+            if (OperatingSystem.IsWindows()) StartItem(item, args);
+            else Console.WriteLine("launch: " + item.Target);
+            if (item.Chain.Count > 0) RunChain(item);
+            if (!string.IsNullOrWhiteSpace(_search.Text) && _store.Settings.CloseSearchAfterLaunch)
             {
-                var psi = new ProcessStartInfo
-                {
-                    FileName = item.Target,
-                    Arguments = item.Arguments ?? "",
-                    UseShellExecute = true
-                };
-                if (!string.IsNullOrWhiteSpace(item.WorkingDir)) psi.WorkingDirectory = item.WorkingDir;
-                if (item.RunAsAdmin) psi.Verb = "runas";
-                Process.Start(psi);
-            }
-            else
-            {
-                Console.WriteLine("launch: " + item.Target);
+                _search.Text = "";
+                RefreshResults();
             }
             Hide();
         }
@@ -982,9 +1041,406 @@ public sealed class MainWindow : Window
         }
     }
 
+    private static async Task<string> ClipboardText()
+    {
+        try
+        {
+            var lifetime = Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
+            var clip = lifetime?.MainWindow?.Clipboard;
+            if (clip is null) return "";
+            return await clip.GetTextAsync() ?? "";
+        }
+        catch { return ""; }
+    }
+
+    private void StartItem(LauncherItem item, string args)
+    {
+        var target = PathTools.Resolve(item.Target);
+        if (item.Kind == ItemKind.Folder && item.FolderMode == FolderOpen.Explorer)
+        {
+            Process.Start(new ProcessStartInfo { FileName = "explorer.exe", Arguments = "\"" + target + "\"", UseShellExecute = true });
+            return;
+        }
+        if (item.FocusIfRunning && !item.RunAsAdmin && (item.Kind == ItemKind.App || item.Kind == ItemKind.Doc)
+            && Platform.Shell.FocusExisting(target)) return;
+        var psi = new ProcessStartInfo
+        {
+            FileName = target,
+            Arguments = args,
+            UseShellExecute = true,
+            WindowStyle = item.WindowState switch
+            {
+                "maximized" => ProcessWindowStyle.Maximized,
+                "minimized" => ProcessWindowStyle.Minimized,
+                _ => ProcessWindowStyle.Normal
+            }
+        };
+        if (!string.IsNullOrWhiteSpace(item.WorkingDir)) psi.WorkingDirectory = PathTools.Resolve(item.WorkingDir);
+        if (item.RunAsAdmin) psi.Verb = "runas";
+        Process.Start(psi);
+    }
+
+    /// <summary>Chain launch: the extra targets start after the item itself, each with its own wait.</summary>
+    private async void RunChain(LauncherItem item)
+    {
+        foreach (var step in item.Chain)
+        {
+            var s = step;
+            if (s.DelayMs > 0) await Task.Delay(Math.Clamp(s.DelayMs, 0, 60000));
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = PathTools.Resolve(s.Target),
+                    Arguments = s.Arguments ?? "",
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex) { Console.WriteLine("chain: " + ex.Message); }
+        }
+    }
+
+    // ---------- special items ----------
+
+    private void RunSpecial(LauncherItem item)
+    {
+        var action = item.SpecialAction ?? "";
+        try
+        {
+            switch (action)
+            {
+                case "pin": TogglePin(); return;
+                case "options": Show(); OpenSettings(); return;
+                case "exit": Save(); Environment.Exit(0); return;
+                case "recent": ShowRecentMenu(); return;
+                case "power": ShowPowerMenu(); return;
+            }
+            if (action.StartsWith("folder."))
+            {
+                var path = KnownFolder(action.Substring(7));
+                if (!string.IsNullOrEmpty(path))
+                    Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true });
+                Hide();
+            }
+        }
+        catch (Exception ex) { _caption.Text = L("error.launch") + ": " + ex.Message; }
+    }
+
+    private static string? KnownFolder(string key) => key switch
+    {
+        "desktop" => Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+        "documents" => Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+        "downloads" => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+        "pictures" => Environment.GetFolderPath(Environment.SpecialFolder.MyPictures),
+        "controlpanel" => "shell:ControlPanelFolder",
+        "recyclebin" => "shell:RecycleBinFolder",
+        _ => null
+    };
+
+    private void ShowRecentMenu()
+    {
+        var menu = new ContextMenu();
+        var ids = _store.Recent.Where(id => _store.FindItem(id) is not null)
+            .Take(Math.Clamp(_store.Settings.RecentMax, 1, 60)).ToList();
+        if (ids.Count == 0) menu.Items.Add(new MenuItem { Header = L("recent.none"), IsEnabled = false });
+        foreach (var id in ids)
+        {
+            var target = _store.FindItem(id)!;
+            var mi = new MenuItem { Header = target.Name };
+            mi.Click += (_, _) => Launch(target);
+            menu.Items.Add(mi);
+        }
+        menu.Open(this);
+    }
+
+    private void ShowPowerMenu()
+    {
+        var menu = new ContextMenu();
+        PowerItem(menu, L("power.shutdown"), "shutdown", "/s /t 0");
+        PowerItem(menu, L("power.restart"), "shutdown", "/r /t 0");
+        PowerItem(menu, L("power.signout"), "shutdown", "/l");
+        PowerItem(menu, L("power.sleep"), "rundll32.exe", "powrprof.dll,SetSuspendState 0,1,0");
+        menu.Open(this);
+    }
+
+    private void PowerItem(ContextMenu menu, string header, string file, string args)
+    {
+        var mi = new MenuItem { Header = header };
+        mi.Click += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = file, Arguments = args, UseShellExecute = true }); }
+            catch (Exception ex) { _caption.Text = L("error.launch") + ": " + ex.Message; }
+            Hide();
+        };
+        menu.Items.Add(mi);
+    }
+
+    /// <summary>A folder item set to open as a menu lists what is inside it, the way CLaunch's folder menus do.</summary>
+    private void ShowFolderMenu(LauncherItem item)
+    {
+        var path = PathTools.Resolve(item.Target);
+        var menu = new ContextMenu();
+        var open = new MenuItem { Header = L("menu.open.folder") };
+        open.Click += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo { FileName = path, UseShellExecute = true }); }
+            catch (Exception ex) { _caption.Text = L("error.launch") + ": " + ex.Message; }
+            Hide();
+        };
+        menu.Items.Add(open);
+        menu.Items.Add(new Separator());
+        try
+        {
+            var entries = Directory.EnumerateFileSystemEntries(path)
+                .OrderByDescending(e => Directory.Exists(e))
+                .ThenBy(e => Path.GetFileName(e), StringComparer.CurrentCultureIgnoreCase)
+                .Take(40).ToList();
+            if (entries.Count == 0) menu.Items.Add(new MenuItem { Header = "—", IsEnabled = false });
+            foreach (var entry in entries)
+            {
+                var e2 = entry;
+                var isDir = Directory.Exists(e2);
+                var mi = new MenuItem { Header = (isDir ? "\u25B8 " : "") + Path.GetFileName(e2) };
+                mi.Click += (_, _) =>
+                {
+                    try { Process.Start(new ProcessStartInfo { FileName = e2, UseShellExecute = true }); }
+                    catch (Exception ex) { _caption.Text = L("error.launch") + ": " + ex.Message; }
+                    Hide();
+                };
+                menu.Items.Add(mi);
+            }
+        }
+        catch (Exception ex) { menu.Items.Add(new MenuItem { Header = ex.Message, IsEnabled = false }); }
+        menu.Open(this);
+    }
+
+    private void TogglePin()
+    {
+        _pinned = !_pinned;
+        _store.Settings.Pinned = _pinned;
+        RefreshStatus();
+        Save();
+    }
+
+    private string SizeLabel() => _store.Active.Size switch
+    {
+        ItemSize.Small => L("size.small"),
+        ItemSize.Large => L("size.large"),
+        _ => L("size.medium")
+    };
+
+    private void CycleSize()
+    {
+        var page = _store.Active;
+        page.Size = page.Size switch
+        {
+            ItemSize.Small => ItemSize.Medium,
+            ItemSize.Medium => ItemSize.Large,
+            _ => ItemSize.Small
+        };
+        Save();
+        RefreshGrid();
+        RefreshStatus();
+        ApplySize();
+    }
+
+    public void SetPageSize(ItemSize size)
+    {
+        _store.Active.Size = size;
+        Save();
+        RefreshAll();
+    }
+
+    public void CycleTheme()
+    {
+        var names = Palette.Names;
+        var i = Array.IndexOf(names, _store.Settings.Theme);
+        _store.Settings.Theme = names[(i + 1 + names.Length) % names.Length];
+        Save();
+        RefreshAll();
+    }
+
+    public void SetTheme(string theme)
+    {
+        _store.Settings.Theme = theme;
+        Save();
+        RefreshAll();
+    }
+
+    public void ConvertPaths(bool toRelative)
+    {
+        var n = 0;
+        foreach (var page in _store.Pages) n += ConvertIn(page.Items, toRelative);
+        Save();
+        RefreshGrid();
+        RefreshStatus();
+        _caption.Text = L("done") + ": " + n;
+    }
+
+    private static int ConvertIn(List<LauncherItem> items, bool toRelative)
+    {
+        var n = 0;
+        foreach (var item in items)
+        {
+            if (!string.IsNullOrWhiteSpace(item.Target) && !item.Target.Contains("://")
+                && (item.Kind == ItemKind.App || item.Kind == ItemKind.Folder || item.Kind == ItemKind.Doc))
+            {
+                var next = toRelative ? PathTools.ToRelative(item.Target) : PathTools.ToAbsolute(item.Target);
+                if (next != item.Target) { item.Target = next; n++; }
+            }
+            n += ConvertIn(item.Children, toRelative);
+        }
+        return n;
+    }
+
+    public void RefreshIcons()
+    {
+        Platform.IconCache.Clear();
+        RefreshGrid();
+        _caption.Text = L("maint.icons");
+    }
+
+    public void ShowHotkeyList()
+    {
+        var rows = new List<string>();
+        foreach (var page in _store.Pages) CollectShortcuts(page.Items, rows);
+        var win = new HotkeyListWindow(_store.Settings.Language, Rtl, _p, rows);
+        win.Show(this);
+    }
+
+    private static void CollectShortcuts(List<LauncherItem> items, List<string> rows)
+    {
+        foreach (var item in items)
+        {
+            if (!string.IsNullOrEmpty(item.ShortcutKey)) rows.Add(item.ShortcutKey.ToUpperInvariant() + "  —  " + item.Name);
+            CollectShortcuts(item.Children, rows);
+        }
+    }
+
+    private void OnCanvasPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsRightButtonPressed) return;
+        if (HitTestTile(e.GetPosition(_canvas)) is not null) return;
+        var menu = new ContextMenu();
+        var add = new MenuItem { Header = L("add.item") };
+        add.Click += (_, _) => OpenItemDialog(null);
+        var empty = new MenuItem { Header = L("menu.insert.empty") };
+        empty.Click += (_, _) => InsertEmpty(1);
+        var row = new MenuItem { Header = L("menu.insert.row") };
+        row.Click += (_, _) => InsertEmpty(Math.Max(1, _store.Settings.Columns));
+        var clean = new MenuItem { Header = L("menu.remove.empty") };
+        clean.Click += (_, _) =>
+        {
+            _undo.Push("clean", _store);
+            _store.Active.Items.RemoveAll(i => i.IsEmpty);
+            Save();
+            RefreshGrid();
+            RefreshStatus();
+        };
+        menu.Items.Add(add);
+        menu.Items.Add(empty);
+        menu.Items.Add(row);
+        menu.Items.Add(clean);
+        menu.Open(_canvas);
+        e.Handled = true;
+    }
+
+    private void OnTileDrop(DragEventArgs e, LauncherItem item)
+    {
+        var files = e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).ToList();
+        if (files is null || files.Count == 0) return;
+        var target = PathTools.Resolve(item.Target);
+        var move = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var n = 0;
+        try
+        {
+            foreach (var f in files)
+            {
+                var dest = Path.Combine(target, Path.GetFileName(f!));
+                if (move)
+                {
+                    if (Directory.Exists(f)) Directory.Move(f!, dest);
+                    else File.Move(f!, dest, true);
+                }
+                else
+                {
+                    if (Directory.Exists(f)) CopyFolder(f!, dest);
+                    else File.Copy(f!, dest, true);
+                }
+                n++;
+            }
+            _caption.Text = L("done") + ": " + n;
+        }
+        catch (Exception ex) { _caption.Text = L("error.launch") + ": " + ex.Message; }
+        e.Handled = true;
+    }
+
+    private static void CopyFolder(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
+        foreach (var dir in Directory.GetDirectories(from)) CopyFolder(dir, Path.Combine(to, Path.GetFileName(dir)));
+    }
+
+    private void DuplicateSelection()
+    {
+        var page = _store.Active;
+        var picked = page.Items.Where(i => _selected.Contains(i.Id)).ToList();
+        if (picked.Count == 0) return;
+        _undo.Push("duplicate", _store);
+        var newIds = new List<string>();
+        foreach (var it in picked)
+        {
+            var copy = it.Clone();
+            copy.Id = Guid.NewGuid().ToString("N");
+            copy.Name = it.Name + " " + L("copy");
+            var idx = page.Items.FindIndex(x => x.Id == it.Id);
+            page.Items.Insert(Math.Clamp(idx + 1, 0, page.Items.Count), copy);
+            newIds.Add(copy.Id);
+        }
+        _selected.Clear();
+        foreach (var id in newIds) _selected.Add(id);
+        Save();
+        RefreshGrid();
+        RefreshStatus();
+    }
+
+    private void SortItems()
+    {
+        var page = _store.Active;
+        if (page.Items.Count < 2) return;
+        _undo.Push("sort", _store);
+        var sorted = page.Items.OrderBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        page.Items.Clear();
+        page.Items.AddRange(sorted);
+        _selected.Clear();
+        Save();
+        RefreshGrid();
+        RefreshStatus();
+    }
+
+    private void LaunchAllInPage()
+    {
+        foreach (var it in _store.Active.Items.Where(i => !i.IsEmpty && !i.IsSpecial).ToList()) Launch(it);
+    }
+
+    private void InsertEmpty(int count)
+    {
+        var page = _store.Active;
+        var at = page.Items.Count;
+        var sel = page.Items.FindIndex(i => _selected.Contains(i.Id));
+        if (sel >= 0) at = sel + 1;
+        _undo.Push("insert", _store);
+        for (var i = 0; i < count; i++)
+            page.Items.Insert(Math.Min(at + i, page.Items.Count), new LauncherItem { Name = "", Kind = ItemKind.Empty });
+        Save();
+        RefreshGrid();
+        RefreshStatus();
+    }
+
     private void RenameItem(LauncherItem item)
     {
-        var dialog = new TextPromptWindow(L("rename"), item.Name, Rtl);
+        var dialog = new TextPromptWindow(L("rename"), item.Name, Rtl, _p);
         dialog.ShowDialog<string?>(this).ContinueWith(t =>
         {
             var name = t.Result;
@@ -1001,7 +1457,7 @@ public sealed class MainWindow : Window
 
     private void OpenItemDialog(LauncherItem? item)
     {
-        var dialog = new ItemDialogWindow(_store.Settings.Language, item);
+        var dialog = new ItemDialogWindow(_store.Settings.Language, item, _p);
         dialog.ShowDialog<LauncherItem?>(this).ContinueWith(t =>
         {
             var result = t.Result;
@@ -1030,7 +1486,7 @@ public sealed class MainWindow : Window
 
     private void OpenSettings()
     {
-        var dialog = new SettingsWindow(_store, _dataPath, Rtl);
+        var dialog = new SettingsWindow(_store, _dataPath, Rtl, _p);
         dialog.ShowDialog<bool>(this).ContinueWith(t =>
         {
             if (!t.Result) return;
@@ -1057,7 +1513,7 @@ public sealed class MainWindow : Window
     private void RenamePage(int index)
     {
         var page = _store.Pages[index];
-        var dialog = new TextPromptWindow(L("page.rename"), page.Name, Rtl);
+        var dialog = new TextPromptWindow(L("page.rename"), page.Name, Rtl, _p);
         dialog.ShowDialog<string?>(this).ContinueWith(t =>
         {
             var name = t.Result;
@@ -1188,7 +1644,13 @@ public sealed class MainWindow : Window
         if (e.KeyModifiers.HasFlag(KeyModifiers.None) && _store.Pages.Count > 1)
         {
             var dir = e.Delta.Y > 0 ? -1 : 1;
-            _store.ActivePage = (_store.ActivePage + dir + _store.Pages.Count) % _store.Pages.Count;
+            var next = _store.ActivePage + dir;
+            if (next < 0 || next >= _store.Pages.Count)
+            {
+                if (!_store.Settings.LoopPages) { e.Handled = true; return; }
+                next = (next + _store.Pages.Count) % _store.Pages.Count;
+            }
+            _store.ActivePage = next;
             _selected.Clear();
             RefreshTabs();
             RefreshGrid();
@@ -1262,6 +1724,7 @@ public sealed class MainWindow : Window
         _store.Settings.Language = state.Lang;
         _store.Settings.Theme = state.Theme;
         _store.ActivePage = Math.Clamp(state.PageIndex, 0, _store.Pages.Count - 1);
+        _store.Active.Size = state.Size;
         _selected.Clear();
         if (state.Selected is not null)
         {
@@ -1276,7 +1739,7 @@ public sealed class MainWindow : Window
         }
         if (state.GhostCount > 0)
         {
-            var m = LayoutEngine.Metrics(_scale);
+            var m = M;
             _dragging = true;
             ShowGhost(state.GhostCount);
             MoveGhost(new Point(m.Pad + m.Cell * 3.4, m.Pad + m.Cell * 1.9));

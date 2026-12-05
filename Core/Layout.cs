@@ -18,7 +18,19 @@ public static class LayoutEngine
 
     public static double ClampScale(double scale) => Math.Round(Math.Clamp(scale, MinScale, MaxScale), 2);
 
-    public static Metrics Metrics(double scale, double baseButton = 104, double baseGap = 10, double basePad = 16)
+    /// <summary>The three item sizes. Medium is the look the app shipped with.</summary>
+    public static double SizeFactor(ItemSize size) => size switch
+    {
+        ItemSize.Small => 0.80,
+        ItemSize.Large => 1.28,
+        _ => 1.00
+    };
+
+    public static Metrics Metrics(double scale) => Metrics(scale, ItemSize.Medium);
+
+    public static Metrics Metrics(double scale, ItemSize size) => Metrics(scale, 104 * SizeFactor(size), 10 * SizeFactor(size), 16 * SizeFactor(size));
+
+    public static Metrics Metrics(double scale, double baseButton, double baseGap = 10, double basePad = 16)
     {
         var s = ClampScale(scale);
         var button = baseButton * s;
@@ -27,7 +39,7 @@ public static class LayoutEngine
             Gap: baseGap * s,
             Pad: basePad * s,
             Icon: Math.Round(button * 0.36, 1),
-            Font: Math.Round(Math.Clamp(12.5 * s, 9.5, 24.0), 1),
+            Font: Math.Round(Math.Clamp(12.5 * s * (baseButton / 104.0), 9.0, 30.0), 1),
             Tab: 34 * s,
             Title: 30 * s,
             Radius: 12 * s);

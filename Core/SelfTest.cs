@@ -213,6 +213,76 @@ public static class SelfTest
             return (File.Exists(b1) == false && list.Count == 1, $"backups listed = {list.Count}");
         });
 
+        Check("theme.five", () =>
+        {
+            var names = LaunchBoard.Ui.Palette.Names;
+            var windows = names.Select(n => LaunchBoard.Ui.Palette.For(n).Window.ToString()).ToList();
+            var distinct = windows.Distinct().Count();
+            return (names.Length == 5 && distinct == 5 && names[0] == "dark", $"{names.Length} themes, {distinct} distinct, first {names[0]}");
+        });
+
+        Check("theme.default.dark", () =>
+        {
+            var fresh = new Store();
+            return (fresh.Settings.Theme == "dark", "first launch theme = " + fresh.Settings.Theme);
+        });
+
+        Check("size.per.page", () =>
+        {
+            var store = Store.CreateDefault();
+            store.Pages[0].Size = ItemSize.Small;
+            store.Pages[1].Size = ItemSize.Large;
+            var dir = Path.Combine(Path.GetTempPath(), "lb-size-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, "store.json");
+            StoreIO.Save(store, path);
+            var back = StoreIO.Load(path);
+            Directory.Delete(dir, true);
+            var small = LayoutEngine.Metrics(1.0, ItemSize.Small).Button;
+            var large = LayoutEngine.Metrics(1.0, ItemSize.Large).Button;
+            return (back.Pages[0].Size == ItemSize.Small && back.Pages[1].Size == ItemSize.Large && small < large,
+                $"kept {back.Pages[0].Size}/{back.Pages[1].Size}, small {small:0} < large {large:0}");
+        });
+
+        Check("paths.portable", () =>
+        {
+            var inside = Path.Combine(PathTools.AppDir, "tools", "run.exe");
+            var rel = PathTools.ToRelative(inside);
+            var abs = PathTools.ToAbsolute(rel);
+            var outside = Path.Combine(Path.GetTempPath(), "elsewhere.exe");
+            var untouched = PathTools.ToRelative(outside);
+            return (PathTools.IsRelative(rel) && string.Equals(abs, inside, StringComparison.Ordinal) && untouched == outside,
+                $"{rel} -> {abs}");
+        });
+
+        Check("recent.cap", () =>
+        {
+            var store = Store.CreateDefault();
+            store.Settings.RecentMax = 3;
+            for (var i = 0; i < 6; i++) store.NoteLaunch("id" + i);
+            store.NoteLaunch("id5");
+            var ok = store.Recent.Count == 3 && store.Recent[0] == "id5" && store.Recent[1] == "id4";
+            return (ok, "recent = " + string.Join(",", store.Recent));
+        });
+
+        Check("focus.existing.default", () =>
+        {
+            var item = new LauncherItem();
+            var tool = new LauncherItem { Kind = ItemKind.Special, SpecialAction = "power" };
+            return (item.FocusIfRunning && tool.IsSpecial, $"new item focuses an open window = {item.FocusIfRunning}, tool item = {tool.IsSpecial}");
+        });
+
+        Check("search.tooltip", () =>
+        {
+            var store = Store.CreateDefault();
+            store.Settings.SearchTooltips = false;
+            store.Pages[0].Items[0].Tooltip = "browser for work";
+            var off = SearchEngine.Search(store, "work").Count(h => h.Item.Name == "Chrome");
+            store.Settings.SearchTooltips = true;
+            var on = SearchEngine.Search(store, "work").Count(h => h.Item.Name == "Chrome");
+            return (off == 0 && on == 1, $"tooltip hits off {off}, on {on}");
+        });
+
         Check("i18n.complete", () =>
         {
             var missing = I18n.Keys.Where(k => string.IsNullOrWhiteSpace(I18n.T("ar", k)) || string.IsNullOrWhiteSpace(I18n.T("en", k))).ToList();

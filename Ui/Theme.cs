@@ -19,6 +19,9 @@ public sealed class Palette
     public Color AccentSoft { get; init; }
     public Color Shadow { get; init; }
 
+    /// <summary>Text drawn on top of the accent colour; black on the yellow high-contrast accent.</summary>
+    public Color AccentText { get; init; } = Colors.White;
+
     public static Palette Dark => new()
     {
         Window = Color.Parse("#0F1319"),
@@ -47,7 +50,62 @@ public sealed class Palette
         Shadow = Color.Parse("#33000000"),
     };
 
-    public static Palette For(string theme) => theme == "light" ? Light : Dark;
+    public static Palette Midnight => new()
+    {
+        Window = Color.Parse("#080D1C"),
+        Surface = Color.Parse("#0D1430"),
+        Tile = Color.Parse("#141F3F"),
+        TileHover = Color.Parse("#1B2A52"),
+        Line = Color.Parse("#26334F"),
+        Text = Color.Parse("#E9EDFF"),
+        Dim = Color.Parse("#95A2C6"),
+        Accent = Color.Parse("#6366F1"),
+        AccentSoft = Color.Parse("#312E81"),
+        AccentText = Color.Parse("#FFFFFF"),
+        Shadow = Color.Parse("#99000000"),
+    };
+
+    public static Palette Sand => new()
+    {
+        Window = Color.Parse("#F5EDDF"),
+        Surface = Color.Parse("#FFFBF4"),
+        Tile = Color.Parse("#F2E7D5"),
+        TileHover = Color.Parse("#EADCC3"),
+        Line = Color.Parse("#DDCBAD"),
+        Text = Color.Parse("#2B2118"),
+        Dim = Color.Parse("#7A6A57"),
+        Accent = Color.Parse("#B45309"),
+        AccentSoft = Color.Parse("#FBE3C6"),
+        AccentText = Color.Parse("#FFFFFF"),
+        Shadow = Color.Parse("#33000000"),
+    };
+
+    public static Palette Contrast => new()
+    {
+        Window = Color.Parse("#000000"),
+        Surface = Color.Parse("#0B0B0B"),
+        Tile = Color.Parse("#121212"),
+        TileHover = Color.Parse("#1F1F1F"),
+        Line = Color.Parse("#4A4A4A"),
+        Text = Color.Parse("#FFFFFF"),
+        Dim = Color.Parse("#C6C6C6"),
+        Accent = Color.Parse("#FFD400"),
+        AccentSoft = Color.Parse("#4A3B00"),
+        AccentText = Color.Parse("#000000"),
+        Shadow = Color.Parse("#CC000000"),
+    };
+
+    /// <summary>The five themes, in the order the switcher shows them. Dark is first and is the default.</summary>
+    public static readonly string[] Names = { "dark", "light", "midnight", "sand", "contrast" };
+
+    public static Palette For(string theme) => theme switch
+    {
+        "light" => Light,
+        "midnight" => Midnight,
+        "sand" => Sand,
+        "contrast" => Contrast,
+        _ => Dark
+    };
 
     public IBrush B(Color c) => new SolidColorBrush(c);
     public IBrush TextBrush => B(Text);
@@ -94,6 +152,8 @@ public static class Glyphs
         LaunchBoard.Core.ItemKind.Url => Url,
         LaunchBoard.Core.ItemKind.Doc => Doc,
         LaunchBoard.Core.ItemKind.Menu => Menu,
+        LaunchBoard.Core.ItemKind.Special => Gear,
+        LaunchBoard.Core.ItemKind.Empty => App,
         _ => App
     };
 
@@ -103,6 +163,7 @@ public static class Glyphs
         LaunchBoard.Core.ItemKind.Url => Color.Parse("#2DD4BF"),
         LaunchBoard.Core.ItemKind.Doc => Color.Parse("#A78BFA"),
         LaunchBoard.Core.ItemKind.Menu => Color.Parse("#4ADE80"),
+        LaunchBoard.Core.ItemKind.Special => Color.Parse("#F472B6"),
         _ => Color.Parse("#60A5FA")
     };
 }

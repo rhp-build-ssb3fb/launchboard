@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -13,9 +14,9 @@ public sealed class TextPromptWindow : Window
 {
     private readonly TextBox _box = new();
 
-    public TextPromptWindow(string title, string value, bool rtl)
+    public TextPromptWindow(string title, string value, bool rtl, Palette? palette = null)
     {
-        var p = Palette.Dark;
+        var p = palette ?? Palette.Dark;
         Width = 420;
         Height = 170;
         CanResize = false;
@@ -94,17 +95,31 @@ public sealed class ItemDialogWindow : Window
     private readonly TextBox _tooltip = new();
     private readonly TextBox _shortcut = new();
     private readonly ComboBox _kind = new();
+    private readonly ComboBox _folderMode = new();
+    private readonly ComboBox _window = new();
+    private readonly ComboBox _special = new();
+    private readonly TextBox _chain = new();
+    private readonly StackPanel _folderRow = new();
+    private readonly StackPanel _specialRow = new();
     private readonly CheckBox _admin = new();
+    private readonly CheckBox _focus = new();
     private readonly bool _rtl;
-    private readonly Palette _p = Palette.Dark;
+    private readonly Palette _p;
     private readonly LauncherItem? _original;
+    private static readonly string[] SpecialKeys =
+    {
+        "pin", "options", "exit", "recent", "power",
+        "folder.desktop", "folder.documents", "folder.downloads",
+        "folder.pictures", "folder.controlpanel", "folder.recyclebin"
+    };
 
-    public ItemDialogWindow(string lang, LauncherItem? item)
+    public ItemDialogWindow(string lang, LauncherItem? item, Palette? palette = null)
     {
         _rtl = I18n.IsRtl(lang);
         _original = item;
+        _p = palette ?? Palette.Dark;
         Width = 520;
-        Height = 650;
+        Height = 820;
         CanResize = false;
         SystemDecorations = SystemDecorations.None;
         Background = Brushes.Transparent;
@@ -139,13 +154,50 @@ public sealed class ItemDialogWindow : Window
         _kind.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "kind.url") });
         _kind.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "kind.doc") });
         _kind.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "kind.menu") });
-        _kind.SelectedIndex = (int)source.Kind;
+        _kind.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "kind.special") });
+        _kind.SelectedIndex = source.Kind == ItemKind.Empty ? 0 : Math.Min((int)source.Kind, 5);
         _kind.Background = _p.B(_p.Tile);
+        _kind.SelectionChanged += (_, _) => SyncKind();
+
+        foreach (var combo in new[] { _folderMode, _window, _special })
+        {
+            combo.Background = _p.B(_p.Tile);
+            combo.HorizontalAlignment = HorizontalAlignment.Stretch;
+        }
+        _folderMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "folder.open") });
+        _folderMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "folder.explorer") });
+        _folderMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "folder.menu") });
+        _folderMode.SelectedIndex = (int)source.FolderMode;
+
+        _window.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "win.normal") });
+        _window.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "win.maximized") });
+        _window.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "win.minimized") });
+        _window.SelectedIndex = source.WindowState switch { "maximized" => 1, "minimized" => 2, _ => 0 };
+
+        foreach (var key in SpecialKeys) _special.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "special." + key.Split('.')[key.StartsWith("folder.") ? 1 : 0]) });
+        var specialIndex = Array.IndexOf(SpecialKeys, source.SpecialAction);
+        _special.SelectedIndex = specialIndex < 0 ? 0 : specialIndex;
+
+        _chain.FontSize = 12;
+        _chain.Padding = new Thickness(8, 6, 8, 6);
+        _chain.Background = _p.B(_p.Tile);
+        _chain.Foreground = _p.TextBrush;
+        _chain.BorderBrush = _p.B(_p.Line);
+        _chain.AcceptsReturn = true;
+        _chain.Height = 38;
+        _chain.Text = string.Join("\n", source.Chain.Select(c => c.Target + "|" + c.DelayMs));
+        _chain.FlowDirection = FlowDirection.LeftToRight;
 
         _admin.Content = I18n.T(lang, "field.admin");
         _admin.Foreground = _p.DimBrush;
         _admin.FontSize = 12;
         _admin.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+
+        _focus.Content = I18n.T(lang, "field.focus");
+        _focus.Foreground = _p.DimBrush;
+        _focus.FontSize = 12;
+        _focus.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _focus.IsChecked = source.FocusIfRunning;
 
         var save = new Button
         {
@@ -169,11 +221,17 @@ public sealed class ItemDialogWindow : Window
         };
         cancel.Click += (_, _) => Close(null);
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(20, 4, 20, 18)
+        };
         buttons.Children.Add(cancel);
         buttons.Children.Add(save);
 
-        var stack = new StackPanel { Margin = new Thickness(20), Spacing = 8 };
+        var stack = new StackPanel { Margin = new Thickness(20, 12, 20, 2), Spacing = 4 };
         stack.Children.Add(Ui.Text(item is null ? I18n.T(lang, "add.item") : I18n.T(lang, "properties"), 14, _p.TextBrush, FontWeight.SemiBold, _rtl));
         stack.Children.Add(Field(lang, "field.name", _name));
         stack.Children.Add(Field(lang, "field.target", _target));
@@ -181,13 +239,53 @@ public sealed class ItemDialogWindow : Window
         kindRow.Children.Add(Ui.Text(I18n.T(lang, "field.kind"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
         kindRow.Children.Add(_kind);
         stack.Children.Add(kindRow);
+        _folderRow = new StackPanel { Spacing = 4 };
+        _folderRow.Children.Add(Ui.Text(I18n.T(lang, "field.folder.mode"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        _folderRow.Children.Add(_folderMode);
+        stack.Children.Add(_folderRow);
+        _specialRow = new StackPanel { Spacing = 4 };
+        _specialRow.Children.Add(Ui.Text(I18n.T(lang, "field.special"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        _specialRow.Children.Add(_special);
+        stack.Children.Add(_specialRow);
         stack.Children.Add(Field(lang, "field.args", _args));
         stack.Children.Add(Field(lang, "field.workdir", _workdir));
         stack.Children.Add(Field(lang, "field.alias", _alias));
-        stack.Children.Add(Field(lang, "field.tooltip", _tooltip));
-        stack.Children.Add(Field(lang, "field.shortcut", _shortcut));
-        stack.Children.Add(_admin);
-        stack.Children.Add(buttons);
+        var tipCell = Field(lang, "field.tooltip", _tooltip);
+        var scCell = Field(lang, "field.shortcut", _shortcut);
+        var pair = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
+        if (_rtl)
+        {
+            Grid.SetColumn(tipCell, 1); Grid.SetColumn(scCell, 0);
+            tipCell.Margin = new Thickness(0, 0, 0, 0); scCell.Margin = new Thickness(0, 0, 6, 0);
+        }
+        else
+        {
+            Grid.SetColumn(tipCell, 0); Grid.SetColumn(scCell, 1);
+            tipCell.Margin = new Thickness(0, 0, 6, 0); scCell.Margin = new Thickness(0, 0, 0, 0);
+        }
+        pair.Children.Add(tipCell);
+        pair.Children.Add(scCell);
+        stack.Children.Add(pair);
+        var windowRow = new StackPanel { Spacing = 4 };
+        windowRow.Children.Add(Ui.Text(I18n.T(lang, "field.window"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        windowRow.Children.Add(_window);
+        stack.Children.Add(windowRow);
+        stack.Children.Add(Field(lang, "field.chain", _chain));
+        var flags = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 18,
+            Margin = new Thickness(0, 4, 0, 0),
+            HorizontalAlignment = _rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left
+        };
+        flags.Children.Add(_focus);
+        flags.Children.Add(_admin);
+        stack.Children.Add(flags);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(new ScrollViewer { Content = stack });
 
         Content = new Border
         {
@@ -195,13 +293,23 @@ public sealed class ItemDialogWindow : Window
             BorderBrush = _p.B(_p.Line),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
-            Child = new ScrollViewer { Content = stack }
+            Child = root
         };
+
+        SyncKind();
 
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) Close(null);
         };
+    }
+
+    /// <summary>Only show the fields that the chosen kind actually uses.</summary>
+    private void SyncKind()
+    {
+        var kind = (ItemKind)Math.Clamp(_kind.SelectedIndex, 0, 5);
+        _folderRow.IsVisible = kind == ItemKind.Folder;
+        _specialRow.IsVisible = kind == ItemKind.Special;
     }
 
     private Control Field(string lang, string key, Control input)
@@ -222,8 +330,25 @@ public sealed class ItemDialogWindow : Window
         item.Alias = _alias.Text ?? "";
         item.Tooltip = _tooltip.Text ?? "";
         item.ShortcutKey = (_shortcut.Text ?? "").Trim();
-        item.Kind = (ItemKind)Math.Clamp(_kind.SelectedIndex, 0, 4);
+        item.Kind = (ItemKind)Math.Clamp(_kind.SelectedIndex, 0, 5);
         item.RunAsAdmin = _admin.IsChecked == true;
+        item.FocusIfRunning = _focus.IsChecked == true;
+        item.FolderMode = (FolderOpen)Math.Clamp(_folderMode.SelectedIndex, 0, 2);
+        item.WindowState = _window.SelectedIndex switch { 1 => "maximized", 2 => "minimized", _ => "normal" };
+        item.SpecialAction = _kind.SelectedIndex == 5
+            ? SpecialKeys[Math.Clamp(_special.SelectedIndex, 0, SpecialKeys.Length - 1)]
+            : "";
+        item.Chain = (_chain.Text ?? "")
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line =>
+            {
+                var parts = line.Split('|');
+                var delay = 0;
+                if (parts.Length > 1) int.TryParse(parts[1].Trim(), out delay);
+                return new ChainStep { Target = parts[0].Trim(), DelayMs = Math.Clamp(delay, 0, 60000) };
+            })
+            .Where(step => !string.IsNullOrWhiteSpace(step.Target))
+            .ToList();
         return item;
     }
 }
@@ -232,7 +357,7 @@ public sealed class SettingsWindow : Window
 {
     private readonly Store _store;
     private readonly string _dataPath;
-    private readonly Palette _p = Palette.Dark;
+    private readonly Palette _p;
     private readonly bool _rtl;
     private readonly ComboBox _lang = new();
     private readonly ComboBox _theme = new();
@@ -241,16 +366,21 @@ public sealed class SettingsWindow : Window
     private readonly CheckBox _corner = new();
     private readonly CheckBox _desktop = new();
     private readonly CheckBox _startup = new();
+    private readonly CheckBox _loop = new();
+    private readonly CheckBox _savepin = new();
+    private readonly CheckBox _searchtip = new();
+    private readonly CheckBox _closesearch = new();
     private readonly TextBlock _note = new();
     private bool _changed;
 
-    public SettingsWindow(Store store, string dataPath, bool rtl)
+    public SettingsWindow(Store store, string dataPath, bool rtl, Palette? palette = null)
     {
         _store = store;
         _dataPath = dataPath;
         _rtl = rtl;
+        _p = palette ?? Palette.Dark;
         Width = 480;
-        Height = 560;
+        Height = 700;
         CanResize = false;
         SystemDecorations = SystemDecorations.None;
         Background = Brushes.Transparent;
@@ -264,9 +394,9 @@ public sealed class SettingsWindow : Window
         _lang.Background = _p.B(_p.Tile);
         _lang.HorizontalAlignment = HorizontalAlignment.Stretch;
 
-        _theme.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "theme.dark") });
-        _theme.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "theme.light") });
-        _theme.SelectedIndex = store.Settings.Theme == "light" ? 1 : 0;
+        foreach (var name in Palette.Names) _theme.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "theme." + name) });
+        var themeIndex = Array.IndexOf(Palette.Names, store.Settings.Theme);
+        _theme.SelectedIndex = themeIndex < 0 ? 0 : themeIndex;
         _theme.Background = _p.B(_p.Tile);
         _theme.HorizontalAlignment = HorizontalAlignment.Stretch;
 
@@ -290,6 +420,20 @@ public sealed class SettingsWindow : Window
             cb.FontSize = 12;
             cb.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         }
+        _loop.Content = I18n.T(lang, "settings.loop");
+        _savepin.Content = I18n.T(lang, "settings.savepin");
+        _searchtip.Content = I18n.T(lang, "settings.searchtooltip");
+        _closesearch.Content = I18n.T(lang, "settings.closesearch");
+        foreach (var cb in new[] { _loop, _savepin, _searchtip, _closesearch })
+        {
+            cb.Foreground = _p.DimBrush;
+            cb.FontSize = 12;
+            cb.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        }
+        _loop.IsChecked = store.Settings.LoopPages;
+        _savepin.IsChecked = store.Settings.Pinned;
+        _searchtip.IsChecked = store.Settings.SearchTooltips;
+        _closesearch.IsChecked = store.Settings.CloseSearchAfterLaunch;
         _corner.IsChecked = store.Settings.CornerTrigger;
         _desktop.IsChecked = store.Settings.DesktopDoubleClick;
         _startup.IsChecked = store.Settings.StartWithWindows;
@@ -343,22 +487,31 @@ public sealed class SettingsWindow : Window
         save.Click += (_, _) =>
         {
             _store.Settings.Language = _lang.SelectedIndex == 0 ? "ar" : "en";
-            _store.Settings.Theme = _theme.SelectedIndex == 1 ? "light" : "dark";
+            _store.Settings.Theme = Palette.Names[Math.Clamp(_theme.SelectedIndex, 0, Palette.Names.Length - 1)];
             _store.Settings.Hotkey = _hotkey.Text ?? "Ctrl+Alt+Space";
             if (int.TryParse(_autohide.Text, out var ms)) _store.Settings.AutoHideMs = Math.Clamp(ms, 100, 5000);
             _store.Settings.CornerTrigger = _corner.IsChecked == true;
             _store.Settings.DesktopDoubleClick = _desktop.IsChecked == true;
             _store.Settings.StartWithWindows = _startup.IsChecked == true;
+            _store.Settings.LoopPages = _loop.IsChecked == true;
+            _store.Settings.Pinned = _savepin.IsChecked == true;
+            _store.Settings.SearchTooltips = _searchtip.IsChecked == true;
+            _store.Settings.CloseSearchAfterLaunch = _closesearch.IsChecked == true;
             _changed = true;
             Close(true);
         };
 
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Margin = new Thickness(20, 4, 20, 18)
+        };
         buttons.Children.Add(backup);
         buttons.Children.Add(restore);
         buttons.Children.Add(save);
 
-        var stack = new StackPanel { Margin = new Thickness(20), Spacing = 8 };
+        var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 8), Spacing = 6 };
         stack.Children.Add(Ui.Text(I18n.T(lang, "settings"), 14, _p.TextBrush, FontWeight.SemiBold, _rtl));
         stack.Children.Add(Row(I18n.T(lang, "settings.language"), _lang, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.theme"), _theme, lang));
@@ -367,8 +520,16 @@ public sealed class SettingsWindow : Window
         stack.Children.Add(_corner);
         stack.Children.Add(_desktop);
         stack.Children.Add(_startup);
+        stack.Children.Add(_loop);
+        stack.Children.Add(_savepin);
+        stack.Children.Add(_searchtip);
+        stack.Children.Add(_closesearch);
         stack.Children.Add(_note);
-        stack.Children.Add(buttons);
+
+        var root = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        root.Children.Add(buttons);
+        root.Children.Add(new ScrollViewer { Content = stack });
 
         Content = new Border
         {
@@ -376,7 +537,7 @@ public sealed class SettingsWindow : Window
             BorderBrush = _p.B(_p.Line),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
-            Child = new ScrollViewer { Content = stack }
+            Child = root
         };
 
         KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(_changed); };
@@ -388,5 +549,64 @@ public sealed class SettingsWindow : Window
         panel.Children.Add(Ui.Text(label, 11, _p.DimBrush, FontWeight.Normal, _rtl));
         panel.Children.Add(input);
         return panel;
+    }
+}
+
+/// <summary>The maintenance list of every shortcut letter in use, copyable the way CLaunch's hotkey list is.</summary>
+public sealed class HotkeyListWindow : Window
+{
+    public HotkeyListWindow(string lang, bool rtl, Palette palette, List<string> rows)
+    {
+        var p = palette;
+        Width = 400;
+        Height = 420;
+        CanResize = false;
+        SystemDecorations = SystemDecorations.None;
+        Background = Brushes.Transparent;
+        FontFamily = Ui.Font;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+
+        var body = new TextBox
+        {
+            Text = rows.Count == 0 ? I18n.T(lang, "recent.none") : string.Join("\n", rows),
+            IsReadOnly = true,
+            AcceptsReturn = true,
+            FontSize = 12.5,
+            FontFamily = Ui.Font,
+            Padding = new Thickness(10),
+            Background = p.B(p.Tile),
+            Foreground = p.TextBrush,
+            BorderBrush = p.B(p.Line),
+            FlowDirection = FlowDirection.LeftToRight,
+            Height = 290
+        };
+
+        var close = new Button
+        {
+            Content = I18n.T(lang, "close"),
+            Background = p.B(p.Accent),
+            Foreground = p.B(p.AccentText),
+            Padding = new Thickness(16, 6, 16, 6),
+            CornerRadius = new CornerRadius(7),
+            BorderThickness = new Thickness(0),
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        close.Click += (_, _) => Close();
+
+        var stack = new StackPanel { Margin = new Thickness(18), Spacing = 10 };
+        stack.Children.Add(Ui.Text(I18n.T(lang, "hotkey.list"), 14, p.TextBrush, FontWeight.SemiBold, rtl));
+        stack.Children.Add(body);
+        stack.Children.Add(close);
+
+        Content = new Border
+        {
+            Background = p.B(p.Window),
+            BorderBrush = p.B(p.Line),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Child = stack
+        };
+
+        KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
     }
 }

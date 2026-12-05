@@ -13,6 +13,8 @@ public static class IconCache
 {
     private static readonly Dictionary<string, Bitmap?> Cache = new(StringComparer.OrdinalIgnoreCase);
 
+    public static void Clear() => Cache.Clear();
+
     public static Bitmap? Get(string? path)
     {
         if (string.IsNullOrWhiteSpace(path)) return null;

@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
@@ -53,6 +55,41 @@ public static class Shell
         ApplyStartup(store.Settings.StartWithWindows);
     }
 
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+
+    /// <summary>
+    /// If the program is already running with a window, bring that window forward instead of starting
+    /// a second copy. This is CLaunch's "activate the running program" without any process juggling:
+    /// nothing is closed and nothing is killed.
+    /// </summary>
+    public static bool FocusExisting(string target)
+    {
+        if (!OperatingSystem.IsWindows() || string.IsNullOrWhiteSpace(target)) return false;
+        try
+        {
+            if (!target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return false;
+            var name = Path.GetFileNameWithoutExtension(target);
+            if (string.IsNullOrEmpty(name) || name.Equals("explorer", StringComparison.OrdinalIgnoreCase)) return false;
+            foreach (var p in Process.GetProcessesByName(name))
+            {
+                try
+                {
+                    var handle = p.MainWindowHandle;
+                    if (handle == IntPtr.Zero) continue;
+                    if (IsIconic(handle)) ShowWindow(handle, 9);
+                    SetForegroundWindow(handle);
+                    return true;
+                }
+                catch { }
+                finally { p.Dispose(); }
+            }
+        }
+        catch { }
+        return false;
+    }
+
     public static void ApplyStartup(bool enabled)
     {
         if (!OperatingSystem.IsWindows()) return;
@@ -78,12 +115,46 @@ public static class Shell
         var menu = new NativeMenu();
         var show = new NativeMenuItem("إظهار / Show");
         show.Click += (_, _) => ShowWindow();
-        var settings = new NativeMenuItem("إعدادات / Settings");
+        var settings = new NativeMenuItem("إعدادات / Options");
         settings.Click += (_, _) => { ShowWindow(); window.OpenSettingsFromTray(); };
+
+        var theme = new NativeMenuItem("المظهر / Theme") { Menu = new NativeMenu() };
+        foreach (var name in Palette.Names)
+        {
+            var label = name switch
+            {
+                "light" => "فاتح / Light",
+                "midnight" => "أزرق ليلي / Midnight",
+                "sand" => "رملي / Sand",
+                "contrast" => "تباين عالٍ / High contrast",
+                _ => "داكن / Dark"
+            };
+            var key = name;
+            var mi = new NativeMenuItem(label);
+            mi.Click += (_, _) => Dispatcher.UIThread.Post(() => window.SetTheme(key));
+            theme.Menu.Items.Add(mi);
+        }
+
+        var maint = new NativeMenuItem("الصيانة / Maintenance") { Menu = new NativeMenu() };
+        var rel = new NativeMenuItem("مسارات نسبية / Convert to relative");
+        rel.Click += (_, _) => Dispatcher.UIThread.Post(() => window.ConvertPaths(true));
+        var abs = new NativeMenuItem("مسارات مطلقة / Convert to absolute");
+        abs.Click += (_, _) => Dispatcher.UIThread.Post(() => window.ConvertPaths(false));
+        var icons = new NativeMenuItem("تحديث الأيقونات / Refresh icons");
+        icons.Click += (_, _) => Dispatcher.UIThread.Post(window.RefreshIcons);
+        var keys = new NativeMenuItem("قائمة الاختصارات / Hotkey list");
+        keys.Click += (_, _) => Dispatcher.UIThread.Post(window.ShowHotkeyList);
+        maint.Menu.Items.Add(rel);
+        maint.Menu.Items.Add(abs);
+        maint.Menu.Items.Add(icons);
+        maint.Menu.Items.Add(keys);
+
         var exit = new NativeMenuItem("خروج / Exit");
         exit.Click += (_, _) => Environment.Exit(0);
-        menu.Items.Add(show);
         menu.Items.Add(settings);
+        menu.Items.Add(show);
+        menu.Items.Add(theme);
+        menu.Items.Add(maint);
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(exit);
 

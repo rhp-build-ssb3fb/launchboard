@@ -1,6 +1,11 @@
-## LaunchBoard 1.0.1
+## LaunchBoard 1.0.2
 
 A Windows launcher with CLaunch's feature set, plus the three things he asked for.
+
+**What changed in 1.0.2**
+- **Five themes**: Dark (the default on first launch), Light, Midnight, Sand and High contrast, switched from Settings or the tray menu, remembered between runs.
+- **Item size per page**: small, medium or large, set from the footer button and stored with the page, on top of the existing zoom.
+- **More of CLaunch**: a folder can open as a menu of its contents; special items (pin, options, exit, recent items, the power menu, and the usual special folders); chain launch; recent items; duplicate, sort, insert an empty button or row; launch every item in a page; per-item window state; `<clipboard>` in the arguments; focus the window of a program that is already running instead of opening a second copy; convert paths between relative and absolute for a portable folder; refresh icons; a copyable hotkey list; drop files onto a folder button to copy them in; loop page switching; the pinned state survives a restart; search can look inside tooltips and closes after a launch.
 
 **What changed in 1.0.1**
 - Switching the interface language in Settings now mirrors the title bar and the footer straight away. Before this, both kept the layout direction they were built with, so going from Arabic to English left the title on the right and the footer controls on the left until the app restarted.
@@ -14,7 +19,7 @@ A Windows launcher with CLaunch's feature set, plus the three things he asked fo
 Pages with tabs and wheel switching, submenus, folder/URL/program/file items, per-item shortcut letter, drag-and-drop registration, tooltips, two view modes, pinned window, hide when the cursor leaves, backup and restore, portable relative paths, Arabic and English UI, dark and light themes.
 
 **Install**
-Download `LaunchBoard-1.0.1-win-x64.exe` and run it. Nothing else to install: the .NET runtime is inside the file. Settings live in `%APPDATA%\LaunchBoard\launchboard.json`, with dated backups in `backups\`.
+Download `LaunchBoard-1.0.2-win-x64.exe` and run it. Nothing else to install: the .NET runtime is inside the file. Settings live in `%APPDATA%\LaunchBoard\launchboard.json`, with dated backups in `backups\`.
 
 **Screens** are attached to this release, rendered by the app itself in the build.
 

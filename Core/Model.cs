@@ -4,7 +4,21 @@ using System.Linq;
 
 namespace LaunchBoard.Core;
 
-public enum ItemKind { App, Folder, Url, Doc, Menu }
+public enum ItemKind { App, Folder, Url, Doc, Menu, Special, Empty }
+
+public enum ItemSize { Small, Medium, Large }
+
+public enum FolderOpen { Open, Explorer, Menu }
+
+/// <summary>One extra target a button launches after the first, with an optional wait.</summary>
+public sealed class ChainStep
+{
+    public string Target { get; set; } = "";
+    public string Arguments { get; set; } = "";
+    public int DelayMs { get; set; }
+
+    public ChainStep Clone() => new() { Target = Target, Arguments = Arguments, DelayMs = DelayMs };
+}
 
 public sealed class LauncherItem
 {
@@ -24,13 +38,32 @@ public sealed class LauncherItem
     public long LastUsedUnix { get; set; }
     public List<LauncherItem> Children { get; set; } = new();
 
+    /// <summary>Focus the window of a program that is already running instead of starting a second copy.</summary>
+    public bool FocusIfRunning { get; set; } = true;
+
+    /// <summary>normal, maximized or minimized.</summary>
+    public string WindowState { get; set; } = "normal";
+
+    /// <summary>How a folder item opens: the shell, Explorer, or a menu of the folder's contents.</summary>
+    public FolderOpen FolderMode { get; set; } = FolderOpen.Open;
+
+    /// <summary>For special items: pin, options, exit, recent, power.shutdown, folder.desktop and friends.</summary>
+    public string SpecialAction { get; set; } = "";
+
+    public List<ChainStep> Chain { get; set; } = new();
+
     public bool IsMenu => Kind == ItemKind.Menu;
+    public bool IsSpecial => Kind == ItemKind.Special;
+    public bool IsEmpty => Kind == ItemKind.Empty;
 
     public LauncherItem Clone() => new()
     {
         Id = Id, Name = Name, Target = Target, Arguments = Arguments, WorkingDir = WorkingDir,
         Alias = Alias, Tooltip = Tooltip, IconPath = IconPath, Kind = Kind, ShortcutKey = ShortcutKey,
         RunAsAdmin = RunAsAdmin, Locked = Locked, UseCount = UseCount, LastUsedUnix = LastUsedUnix,
+        FocusIfRunning = FocusIfRunning, WindowState = WindowState, FolderMode = FolderMode,
+        SpecialAction = SpecialAction,
+        Chain = Chain.Select(c => c.Clone()).ToList(),
         Children = Children.Select(c => c.Clone()).ToList()
     };
 
@@ -47,9 +80,12 @@ public sealed class Page
     public string Name { get; set; } = "Page";
     public List<LauncherItem> Items { get; set; } = new();
 
+    /// <summary>Item size for this page only, remembered with the page.</summary>
+    public ItemSize Size { get; set; } = ItemSize.Medium;
+
     public Page Clone() => new()
     {
-        Id = Id, Name = Name, Items = Items.Select(i => i.Clone()).ToList()
+        Id = Id, Name = Name, Size = Size, Items = Items.Select(i => i.Clone()).ToList()
     };
 }
 
@@ -65,16 +101,24 @@ public sealed class Settings
     public bool CornerTrigger { get; set; } = true;
     public bool DesktopDoubleClick { get; set; } = true;
     public bool StartWithWindows { get; set; }
+    public bool Pinned { get; set; }
+    public bool LoopPages { get; set; } = true;
+    public bool SearchTooltips { get; set; } = true;
+    public bool CloseSearchAfterLaunch { get; set; } = true;
+    public int RecentMax { get; set; } = 12;
 
     public Settings Clone() => (Settings)MemberwiseClone();
 }
 
 public sealed class Store
 {
-    public int Version { get; set; } = 1;
+    public int Version { get; set; } = 2;
     public List<Page> Pages { get; set; } = new();
     public int ActivePage { get; set; }
     public Settings Settings { get; set; } = new();
+
+    /// <summary>Item ids in the order they were last launched, newest first.</summary>
+    public List<string> Recent { get; set; } = new();
 
     public Page Active => Pages.Count == 0 ? throw new InvalidOperationException("no pages") : Pages[Math.Clamp(ActivePage, 0, Pages.Count - 1)];
 
@@ -83,10 +127,41 @@ public sealed class Store
         Version = Version,
         Pages = Pages.Select(p => p.Clone()).ToList(),
         ActivePage = ActivePage,
-        Settings = Settings.Clone()
+        Settings = Settings.Clone(),
+        Recent = Recent.ToList()
     };
 
     public Page? PageById(string id) => Pages.FirstOrDefault(p => p.Id == id);
+
+    public LauncherItem? FindItem(string id)
+    {
+        foreach (var page in Pages)
+        {
+            var hit = FindIn(page.Items, id);
+            if (hit is not null) return hit;
+        }
+        return null;
+    }
+
+    private static LauncherItem? FindIn(IEnumerable<LauncherItem> items, string id)
+    {
+        foreach (var item in items)
+        {
+            if (item.Id == id) return item;
+            var hit = FindIn(item.Children, id);
+            if (hit is not null) return hit;
+        }
+        return null;
+    }
+
+    /// <summary>Records a launch for the Recent items menu, newest first, capped by the setting.</summary>
+    public void NoteLaunch(string id)
+    {
+        Recent.Remove(id);
+        Recent.Insert(0, id);
+        var max = Math.Clamp(Settings.RecentMax, 1, 60);
+        while (Recent.Count > max) Recent.RemoveAt(Recent.Count - 1);
+    }
 
     public static Store CreateDefault()
     {
@@ -106,7 +181,7 @@ public sealed class Store
         var work = new Page { Name = "العمل" };
         work.Items.AddRange(new[]
         {
-            new LauncherItem { Name = "مشاريع العمل", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Projects", Alias = "code مشروع", UseCount = 18 },
+            new LauncherItem { Name = "مشاريع العمل", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Projects", Alias = "code مشروع", UseCount = 18, FolderMode = FolderOpen.Menu },
             new LauncherItem { Name = "مكتبة الكتب", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Documents\Books", Alias = "pdf كتب", UseCount = 11 },
             new LauncherItem { Name = "التنزيلات", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Downloads", Alias = "تحميل", UseCount = 8 },
             new LauncherItem { Name = "مكتبة الصور", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Pictures\Library", Alias = "photos صور", UseCount = 5 },
@@ -118,14 +193,14 @@ public sealed class Store
         var media = new Page { Name = "الوسائط" };
         media.Items.AddRange(new[]
         {
-            new LauncherItem { Name = "الموسيقى", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Music", Alias = "mp3 موسيقى" },
-            new LauncherItem { Name = "YouTube", Kind = ItemKind.Url, Target = "https://youtube.com", Alias = "video فيديو", UseCount = 26 },
-            new LauncherItem { Name = "VLC", Kind = ItemKind.App, Target = @"C:\Program Files\VideoLAN\VLC\vlc.exe", Alias = "player مشغل" },
-            new LauncherItem { Name = "Netflix", Kind = ItemKind.Url, Target = "https://netflix.com", Alias = "films أفلام" },
-            new LauncherItem { Name = "Spotify", Kind = ItemKind.Url, Target = "https://open.spotify.com", Alias = "music أغاني" },
-            new LauncherItem { Name = "أرشيف الصور", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Pictures\Archive", Alias = "archive أرشيف" },
+            new LauncherItem { Name = "مشغل الوسائط", Kind = ItemKind.App, Target = @"C:\Program Files\Windows Media Player\wmplayer.exe", Alias = "media فيديو", UseCount = 6 },
+            new LauncherItem { Name = "مكتبة الموسيقى", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Music", Alias = "music أغاني" },
+            new LauncherItem { Name = "يوتيوب", Kind = ItemKind.Url, Target = "https://youtube.com", Alias = "video فيديو" },
+            new LauncherItem { Name = "قائمة الطاقة", Kind = ItemKind.Special, SpecialAction = "power", Alias = "power shutdown إيقاف" },
         });
-        s.Pages.AddRange(new[] { apps, work, media });
+        s.Pages.Add(apps);
+        s.Pages.Add(work);
+        s.Pages.Add(media);
         return s;
     }
 }

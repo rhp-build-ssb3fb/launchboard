@@ -116,10 +116,13 @@ public static class SearchEngine
         return total;
     }
 
+    private static bool _tips = true;
+
     public static List<SearchHit> Search(Store store, string query, int limit = 60)
     {
         var hits = new List<SearchHit>();
         if (string.IsNullOrWhiteSpace(query)) return hits;
+        _tips = store.Settings.SearchTooltips;
         foreach (var page in store.Pages)
         {
             Collect(hits, page, page.Items, query, new List<string>());
@@ -136,7 +139,9 @@ public static class SearchEngine
     {
         foreach (var item in items)
         {
-            var score = Score(query, item.Name, item.Alias + " " + item.Tooltip, item.UseCount);
+            if (item.IsEmpty) continue;
+            var extra = item.Alias + (_tips ? " " + item.Tooltip : "");
+            var score = Score(query, item.Name, extra, item.UseCount);
             if (score > 0)
             {
                 var path = trail.Count == 0 ? page.Name : page.Name + " \u203A " + string.Join(" \u203A ", trail);
