@@ -8,19 +8,19 @@ namespace LaunchBoard.Ui;
 
 public sealed class Palette
 {
-    public Color Window { get; init; }
-    public Color Surface { get; init; }
-    public Color Tile { get; init; }
-    public Color TileHover { get; init; }
-    public Color Line { get; init; }
-    public Color Text { get; init; }
-    public Color Dim { get; init; }
-    public Color Accent { get; init; }
-    public Color AccentSoft { get; init; }
-    public Color Shadow { get; init; }
+    public Color Window { get; set; }
+    public Color Surface { get; set; }
+    public Color Tile { get; set; }
+    public Color TileHover { get; set; }
+    public Color Line { get; set; }
+    public Color Text { get; set; }
+    public Color Dim { get; set; }
+    public Color Accent { get; set; }
+    public Color AccentSoft { get; set; }
+    public Color Shadow { get; set; }
 
     /// <summary>Text drawn on top of the accent colour; black on the yellow high-contrast accent.</summary>
-    public Color AccentText { get; init; } = Colors.White;
+    public Color AccentText { get; set; } = Colors.White;
 
     public static Palette Dark => new()
     {

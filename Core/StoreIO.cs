@@ -45,6 +45,46 @@ public static class StoreIO
         return store;
     }
 
+    /// <summary>One file holding only the settings, so they can be carried to another machine.</summary>
+    public static void ExportSettings(Store store, string path) =>
+        WriteFile(path, JsonSerializer.Serialize(store.Settings, Opts));
+
+    public static bool ImportSettings(Store store, string path)
+    {
+        try
+        {
+            var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), Opts);
+            if (settings is null) return false;
+            store.Settings = settings;
+            return true;
+        }
+        catch { return false; }
+    }
+
+    /// <summary>One file holding every page and shortcut, without the settings.</summary>
+    public static void ExportShortcuts(Store store, string path) =>
+        WriteFile(path, JsonSerializer.Serialize(store.Pages, Opts));
+
+    public static bool ImportShortcuts(Store store, string path)
+    {
+        try
+        {
+            var pages = JsonSerializer.Deserialize<List<Page>>(File.ReadAllText(path), Opts);
+            if (pages is null || pages.Count == 0) return false;
+            store.Pages = pages;
+            store.ActivePage = Math.Clamp(store.ActivePage, 0, pages.Count - 1);
+            return true;
+        }
+        catch { return false; }
+    }
+
+    private static void WriteFile(string path, string json)
+    {
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+        File.WriteAllText(path, json);
+    }
+
     /// <summary>Writes a timestamped copy next to the main file; keeps the newest 20.</summary>
     public static string Backup(Store store, string path)
     {

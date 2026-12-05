@@ -289,6 +289,67 @@ public static class SelfTest
             return (missing.Count == 0, $"{I18n.Keys.Count()} keys, missing {missing.Count}");
         });
 
+        Check("drop.add", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "lb-drop-add");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            var paths = new List<string>();
+            foreach (var name in new[] { "alpha.txt", "beta.txt", "gamma.txt" })
+            {
+                var p = Path.Combine(dir, name);
+                File.WriteAllText(p, name);
+                paths.Add(p);
+            }
+            var store = Store.CreateDefault();
+            var page = store.Pages[0];
+            var before = page.Items.Count;
+            var added = DropOps.AddPaths(store, page.Id, paths, 2);
+            var ok = added.Count == 3
+                     && page.Items.Count == before + 3
+                     && page.Items[2].Name == "alpha.txt" && page.Items[3].Name == "beta.txt" && page.Items[4].Name == "gamma.txt"
+                     && page.Items[2].Target == paths[0] && page.Items[2].Kind == ItemKind.Doc;
+            return (ok, $"{added.Count} added at slot 2, page {before} -> {page.Items.Count}");
+        });
+
+        Check("drop.duplicate", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "lb-drop-dup");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            Directory.CreateDirectory(dir);
+            var p1 = Path.Combine(dir, "report.txt");
+            File.WriteAllText(p1, "one");
+            var store = Store.CreateDefault();
+            var page = store.Pages[0];
+            DropOps.AddPaths(store, page.Id, new[] { p1 }, 0);
+            var again = DropOps.AddPaths(store, page.Id, new[] { p1 }, 1);
+            var names = page.Items.Take(2).Select(i => i.Name).ToList();
+            var ok = again.Count == 1 && names.Count == 2 && names[0] == "report.txt" && names[1] == "report (2).txt"
+                     && page.Items[0].Target == page.Items[1].Target;
+            return (ok, string.Join(" / ", names));
+        });
+
+        Check("drop.intoFolder", () =>
+        {
+            var root = Path.Combine(Path.GetTempPath(), "lb-drop-into");
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+            var src = Path.Combine(root, "src");
+            var dest = Path.Combine(root, "dest");
+            Directory.CreateDirectory(src);
+            Directory.CreateDirectory(dest);
+            var file = Path.Combine(src, "note.txt");
+            File.WriteAllText(file, "x");
+            var sub = Path.Combine(src, "folder");
+            Directory.CreateDirectory(sub);
+            File.WriteAllText(Path.Combine(sub, "inner.txt"), "y");
+            var (moved, error) = DropOps.IntoFolder(new[] { file, sub }, dest, false);
+            var ok = error.Length == 0 && moved == 2
+                     && File.Exists(Path.Combine(dest, "note.txt"))
+                     && File.Exists(Path.Combine(dest, "folder", "inner.txt"))
+                     && !File.Exists(file) && !Directory.Exists(sub);
+            return (ok, $"{moved} moved into the folder, error '{error}'");
+        });
+
         Check("icon.folder", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "launchboard-icon-check");
@@ -296,6 +357,98 @@ public static class SelfTest
             var report = LaunchBoard.Platform.IconCache.ProbeFolder(dir);
             if (!OperatingSystem.IsWindows()) return (report == "not Windows", "not Windows, the drawn glyph is used");
             return (report.Contains(" from image list "), report);
+        });
+
+        Check("pages.unlimited", () =>
+        {
+            var many = LayoutEngine.RowsFor(40, 7, 4);
+            var few = LayoutEngine.RowsFor(3, 7, 4);
+            return (many == 6 && few == 4, $"40 items over 7 columns -> {many} rows, 3 items -> {few}");
+        });
+
+        Check("tabs.mode", () =>
+        {
+            var store = Store.CreateDefault();
+            return (store.Settings.TabMode == "wrap", "default " + store.Settings.TabMode);
+        });
+
+        Check("folder.move", () =>
+        {
+            var store = Store.CreateDefault();
+            var page = store.Pages[0];
+            var folder = new LauncherItem { Name = "\u0645\u062C\u0644\u062F", Kind = ItemKind.Folder, FolderMode = FolderOpen.Window };
+            page.Items.Add(folder);
+            var ids = page.Items.Take(2).Select(i => i.Id).ToList();
+            var before = page.Items.Count;
+            var moved = ItemOps.MoveIntoFolder(store, page.Id, ids, folder.Id);
+            var ok = moved == 2 && folder.Children.Count == 2 && page.Items.Count == before - 2 && page.Items.Contains(folder);
+            return (ok, $"{moved} moved in, folder holds {folder.Children.Count}, page {before} -> {page.Items.Count}");
+        });
+
+        Check("folder.look", () =>
+        {
+            var store = Store.CreateDefault();
+            var folder = new LauncherItem
+            {
+                Name = "\u0627\u0633\u062A\u0648\u062F\u064A\u0648", Kind = ItemKind.Folder, FolderMode = FolderOpen.Window,
+                FolderColor = "#A78BFA", FolderFont = "Tahoma", FolderTextColor = "#EAF0F7",
+                FolderBackground = "bg.png", PinnedPosition = true
+            };
+            store.Pages[0].Items.Add(folder);
+            var file = Path.Combine(Path.GetTempPath(), "lb-look.json");
+            StoreIO.Save(store, file);
+            var back = StoreIO.Load(file);
+            var f = back.Pages[0].Items.FirstOrDefault(i => i.Id == folder.Id);
+            var ok = f is not null && f.FolderColor == "#A78BFA" && f.FolderFont == "Tahoma"
+                     && f.FolderTextColor == "#EAF0F7" && f.FolderBackground == "bg.png" && f.PinnedPosition
+                     && f.FolderMode == FolderOpen.Window;
+            return (ok, f is null ? "folder lost after save" : $"{f.FolderColor} {f.FolderFont} pinned={f.PinnedPosition}");
+        });
+
+        Check("export.settings", () =>
+        {
+            var store = Store.CreateDefault();
+            store.Settings.Theme = "sand";
+            store.Settings.TabMode = "single";
+            store.Settings.Columns = 5;
+            var file = Path.Combine(Path.GetTempPath(), "lb-settings.json");
+            StoreIO.ExportSettings(store, file);
+            var other = Store.CreateDefault();
+            var ok = StoreIO.ImportSettings(other, file);
+            var good = ok && other.Settings.Theme == "sand" && other.Settings.TabMode == "single" && other.Settings.Columns == 5;
+            return (good, $"theme={other.Settings.Theme} tabs={other.Settings.TabMode} columns={other.Settings.Columns}");
+        });
+
+        Check("export.shortcuts", () =>
+        {
+            var store = Store.CreateDefault();
+            store.Pages.Add(new Page { Name = "\u0645\u0634\u0631\u0648\u0639" });
+            var file = Path.Combine(Path.GetTempPath(), "lb-shortcuts.json");
+            StoreIO.ExportShortcuts(store, file);
+            var other = Store.CreateDefault();
+            var before = other.Pages.Count;
+            var ok = StoreIO.ImportShortcuts(other, file);
+            return (ok && other.Pages.Count == store.Pages.Count && other.Pages.Count != before,
+                $"{other.Pages.Count} pages imported, was {before}");
+        });
+
+        Check("window.clamp", () =>
+        {
+            var r = WindowGeometry.Clamp(-900, 5000, 900, 700, 0, 0, 1920, 1040);
+            var ok = r.X >= 0 && r.Y >= 0 && r.X + r.W <= 1920 && r.Y + r.H <= 1040;
+            return (ok, $"off-screen window comes back at {r.X},{r.Y} {r.W}x{r.H}");
+        });
+
+        Check("search.all", () =>
+        {
+            var store = Store.CreateDefault();
+            var folder = new LauncherItem { Name = "\u0623\u0631\u0634\u064A\u0641", Kind = ItemKind.Folder, FolderMode = FolderOpen.Window };
+            folder.Children.Add(new LauncherItem { Name = "Zebra notes", Kind = ItemKind.Doc, Target = "z.txt" });
+            store.Pages[1].Items.Add(folder);
+            store.ActivePage = 0;
+            var hits = SearchEngine.Search(store, "zebra");
+            var ok = hits.Count > 0 && hits[0].Item.Name == "Zebra notes";
+            return (ok, hits.Count == 0 ? "no hit" : $"{hits[0].Item.Name} on {hits[0].PageName} / {hits[0].Path}");
         });
 
         Check("i18n.direction", () =>

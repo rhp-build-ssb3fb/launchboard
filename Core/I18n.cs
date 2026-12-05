@@ -10,7 +10,7 @@ public static class I18n
     private static readonly Dictionary<string, (string Ar, string En)> Map = new()
     {
         ["app.name"] = ("لانش بورد", "LaunchBoard"),
-        ["search.placeholder"] = ("ابحث في الاختصارات... (اكتب أي حرف)", "Search shortcuts... (type any letter)"),
+        ["search.placeholder"] = ("ابحث في كل الصفحات والمجلدات (F3)", "Search every page and folder (F3)"),
         ["search.results"] = ("نتيجة", "results"),
         ["search.none"] = ("لا يوجد نتيجة. جرّب كلمة أقل أو اسم بديل.", "Nothing found. Try fewer letters or an alias."),
         ["search.hint"] = ("Enter للتشغيل، Ctrl+Enter للخصائص، Esc للإغلاق", "Enter launches, Ctrl+Enter opens properties, Esc closes"),
@@ -67,6 +67,29 @@ public static class I18n
         ["pin"] = ("تثبيت فوق النوافذ", "Keep on top"),
         ["empty.page"] = ("الصفحة فاضية. اسحب ملفات هنا أو اضغط إضافة عنصر.", "Empty page. Drop files here or use Add item."),
         ["drop.hint"] = ("أفلت الملفات لإضافتها", "Drop files to add them"),
+        ["drop.into.folder"] = ("أفلت داخل المجلد", "Drop inside the folder"),
+        ["page.add"] = ("صفحة جديدة", "New page"),
+        ["folder.new"] = ("مجلد جديد", "New folder"),
+        ["folder.default"] = ("افتراضي", "Default"),
+        ["folder.window"] = ("نافذة مجلد", "Folder window"),
+        ["folder.colour"] = ("لون المجلد", "Folder colour"),
+        ["folder.background"] = ("خلفية المجلد", "Folder background"),
+        ["folder.font"] = ("الخط", "Font"),
+        ["folder.text"] = ("لون النص", "Text colour"),
+        ["folder.pinned"] = ("تثبيت المجلد في مكانه", "Pin the folder in place"),
+        ["folder.browse"] = ("اختيار…", "Browse…"),
+        ["settings.tabs"] = ("شكل التبويبات", "Tabs"),
+        ["tabs.wrap"] = ("صفّان", "Two rows"),
+        ["tabs.single"] = ("صف واحد", "One row"),
+        ["export.settings"] = ("تصدير الإعدادات", "Export settings"),
+        ["import.settings"] = ("استيراد الإعدادات", "Import settings"),
+        ["export.shortcuts"] = ("تصدير الاختصارات", "Export shortcuts"),
+        ["import.shortcuts"] = ("استيراد الاختصارات", "Import shortcuts"),
+        ["export.done"] = ("تم التصدير", "Exported"),
+        ["import.done"] = ("تم الاستيراد", "Imported"),
+        ["export.failed"] = ("لم يتم", "Failed"),
+        ["settings.file"] = ("ملف الإعدادات", "Settings file"),
+        ["shortcuts.file"] = ("ملف الاختصارات", "Shortcuts file"),
         ["clipboard.copied"] = ("تم النسخ", "Copied"),
         ["error.launch"] = ("تعذر التشغيل", "Could not launch"),
         ["scale.reset"] = ("إرجاع الحجم الافتراضي", "Reset size"),
@@ -140,12 +163,18 @@ public static class I18n
     {
         ["items.count"] = new[] { "لا عناصر", "عنصر واحد", "عنصران", "{0} عناصر", "{0} عنصرًا" },
         ["selected"] = new[] { "لا شيء محدد", "محدد واحد", "محددان", "{0} محددين", "{0} محددًا" },
+        ["drop.added"] = new[] { "لم تُضف عناصر", "أُضيف عنصر واحد", "أُضيف عنصران", "أُضيفت {0} عناصر", "أُضيف {0} عنصرًا" },
+        ["drop.moved"] = new[] { "لم يُنقل شيء", "نُقل عنصر واحد", "نُقل عنصران", "نُقلت {0} عناصر", "نُقل {0} عنصرًا" },
+        ["drop.copied"] = new[] { "لم يُنسخ شيء", "نُسخ عنصر واحد", "نُسخ عنصران", "نُسخت {0} عناصر", "نُسخ {0} عنصرًا" },
     };
 
     private static readonly Dictionary<string, string[]> EnCounts = new()
     {
         ["items.count"] = new[] { "no items", "1 item", "2 items", "{0} items", "{0} items" },
         ["selected"] = new[] { "nothing selected", "1 selected", "2 selected", "{0} selected", "{0} selected" },
+        ["drop.added"] = new[] { "nothing added", "1 item added", "2 items added", "{0} items added", "{0} items added" },
+        ["drop.moved"] = new[] { "nothing moved", "1 item moved", "2 items moved", "{0} items moved", "{0} items moved" },
+        ["drop.copied"] = new[] { "nothing copied", "1 item copied", "2 items copied", "{0} items copied", "{0} items copied" },
     };
 
     public static string Count(string lang, string key, int n)

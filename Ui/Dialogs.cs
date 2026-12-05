@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -103,6 +104,14 @@ public sealed class ItemDialogWindow : Window
     private readonly StackPanel _specialRow = new();
     private readonly CheckBox _admin;
     private readonly CheckBox _focus;
+    private readonly ComboBox _folderColor = new();
+    private readonly ComboBox _folderText = new();
+    private readonly ComboBox _folderFont = new();
+    private readonly TextBox _folderBackground = new();
+    private readonly CheckBox _folderPin;
+    private readonly StackPanel _lookRow = new() { Spacing = 4 };
+    private static readonly string[] LookColors = { "", "#F0A72B", "#3B82F6", "#4ADE80", "#A78BFA", "#F472B6", "#2DD4BF", "#EF4444" };
+    private static readonly string[] LookFonts = { "", "Segoe UI", "Tahoma", "Arial", "Times New Roman", "Courier New", "Noto Sans Arabic" };
     private readonly bool _rtl;
     private readonly Palette _p;
     private readonly LauncherItem? _original;
@@ -167,6 +176,7 @@ public sealed class ItemDialogWindow : Window
         _folderMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "folder.open") });
         _folderMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "folder.explorer") });
         _folderMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "folder.menu") });
+        _folderMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "folder.window") });
         _folderMode.SelectedIndex = (int)source.FolderMode;
 
         _window.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "win.normal") });
@@ -237,6 +247,85 @@ public sealed class ItemDialogWindow : Window
         _folderRow.Children.Add(Ui.Text(I18n.T(lang, "field.folder.mode"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
         _folderRow.Children.Add(_folderMode);
         stack.Children.Add(_folderRow);
+        _lookRow = new StackPanel { Spacing = 4 };
+        foreach (var combo in new[] { _folderColor, _folderText })
+        {
+            foreach (var hex in LookColors)
+            {
+                var swatch = new Border
+                {
+                    Width = 14, Height = 14, CornerRadius = new CornerRadius(4),
+                    BorderThickness = new Thickness(1),
+                    BorderBrush = new SolidColorBrush(Color.Parse("#5A6572")),
+                    Background = string.IsNullOrEmpty(hex) ? Brushes.Transparent : new SolidColorBrush(Color.Parse(hex)),
+                    VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+                };
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+                row.Children.Add(swatch);
+                row.Children.Add(new TextBlock { Text = string.IsNullOrEmpty(hex) ? I18n.T(lang, "folder.default") : hex, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+                combo.Items.Add(new ComboBoxItem { Content = row });
+            }
+            combo.Background = _p.B(_p.Tile);
+            combo.HorizontalAlignment = HorizontalAlignment.Stretch;
+            combo.SelectedIndex = 0;
+        }
+        foreach (var name in LookFonts) _folderFont.Items.Add(new ComboBoxItem { Content = string.IsNullOrEmpty(name) ? I18n.T(lang, "folder.default") : name });
+        _folderFont.Background = _p.B(_p.Tile);
+        _folderFont.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _folderFont.SelectedIndex = 0;
+
+        _folderBackground.FontSize = 12;
+        _folderBackground.Padding = new Thickness(8, 6, 8, 6);
+        _folderBackground.Background = _p.B(_p.Tile);
+        _folderBackground.Foreground = _p.TextBrush;
+        _folderBackground.BorderBrush = _p.B(_p.Line);
+        _folderBackground.FlowDirection = FlowDirection.LeftToRight;
+        _folderBackground.Watermark = I18n.T(lang, "folder.background");
+
+        _folderPin = Ui.Check(I18n.T(lang, "folder.pinned"), _p, _rtl);
+        _folderPin.IsChecked = source.PinnedPosition;
+
+        var browse = new Button
+        {
+            Content = I18n.T(lang, "folder.browse"),
+            Background = _p.B(_p.Tile),
+            Foreground = _p.TextBrush,
+            Padding = new Thickness(10, 4, 10, 4),
+            CornerRadius = new CornerRadius(6),
+            BorderThickness = new Thickness(0),
+            Margin = new Thickness(6, 0, 0, 0)
+        };
+        browse.Click += async (_, _) =>
+        {
+            try
+            {
+                var picked = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                {
+                    Title = I18n.T(lang, "folder.background"),
+                    AllowMultiple = false
+                });
+                var first = picked.Count > 0 ? picked[0].Path.LocalPath : null;
+                if (!string.IsNullOrEmpty(first)) _folderBackground.Text = first;
+            }
+            catch { }
+        };
+        var bgRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        bgRow.Children.Add(_folderBackground);
+        Grid.SetColumn(browse, 1);
+        bgRow.Children.Add(browse);
+
+        _lookRow.Children.Add(Ui.Text(I18n.T(lang, "folder.colour"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
+        _lookRow.Children.Add(_folderColor);
+        _lookRow.Children.Add(Ui.Text(I18n.T(lang, "folder.font"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
+        _lookRow.Children.Add(_folderFont);
+        _lookRow.Children.Add(Ui.Text(I18n.T(lang, "folder.text"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
+        _lookRow.Children.Add(_folderText);
+        _lookRow.Children.Add(Ui.Text(I18n.T(lang, "folder.background"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
+        _lookRow.Children.Add(bgRow);
+        _lookRow.Children.Add(_folderPin);
+        _lookRow.IsVisible = source.Kind == ItemKind.Folder;
+        stack.Children.Add(_lookRow);
+
         _specialRow = new StackPanel { Spacing = 4 };
         _specialRow.Children.Add(Ui.Text(I18n.T(lang, "field.special"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
         _specialRow.Children.Add(_special);
@@ -304,6 +393,7 @@ public sealed class ItemDialogWindow : Window
     {
         var kind = (ItemKind)Math.Clamp(_kind.SelectedIndex, 0, 5);
         _folderRow.IsVisible = kind == ItemKind.Folder;
+        _lookRow.IsVisible = kind == ItemKind.Folder;
         _specialRow.IsVisible = kind == ItemKind.Special;
     }
 
@@ -327,8 +417,16 @@ public sealed class ItemDialogWindow : Window
         item.ShortcutKey = (_shortcut.Text ?? "").Trim();
         item.Kind = (ItemKind)Math.Clamp(_kind.SelectedIndex, 0, 5);
         item.RunAsAdmin = _admin.IsChecked == true;
+        if (item.Kind == ItemKind.Folder)
+        {
+            item.FolderColor = LookColors[Math.Clamp(_folderColor.SelectedIndex, 0, LookColors.Length - 1)];
+            item.FolderTextColor = LookColors[Math.Clamp(_folderText.SelectedIndex, 0, LookColors.Length - 1)];
+            item.FolderFont = LookFonts[Math.Clamp(_folderFont.SelectedIndex, 0, LookFonts.Length - 1)];
+            item.FolderBackground = _folderBackground.Text ?? "";
+            item.PinnedPosition = _folderPin.IsChecked == true;
+        }
         item.FocusIfRunning = _focus.IsChecked == true;
-        item.FolderMode = (FolderOpen)Math.Clamp(_folderMode.SelectedIndex, 0, 2);
+        item.FolderMode = (FolderOpen)Math.Clamp(_folderMode.SelectedIndex, 0, 3);
         item.WindowState = _window.SelectedIndex switch { 1 => "maximized", 2 => "minimized", _ => "normal" };
         item.SpecialAction = _kind.SelectedIndex == 5
             ? SpecialKeys[Math.Clamp(_special.SelectedIndex, 0, SpecialKeys.Length - 1)]
@@ -358,6 +456,7 @@ public sealed class SettingsWindow : Window
     private readonly ComboBox _theme = new();
     private readonly TextBox _hotkey = new();
     private readonly TextBox _autohide = new();
+    private readonly ComboBox _tabMode = new();
     private readonly CheckBox _corner;
     private readonly CheckBox _desktop;
     private readonly CheckBox _startup;
@@ -395,6 +494,12 @@ public sealed class SettingsWindow : Window
         _theme.SelectedIndex = themeIndex < 0 ? 0 : themeIndex;
         _theme.Background = _p.B(_p.Tile);
         _theme.HorizontalAlignment = HorizontalAlignment.Stretch;
+
+        _tabMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "tabs.wrap") });
+        _tabMode.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "tabs.single") });
+        _tabMode.SelectedIndex = store.Settings.TabMode == "single" ? 1 : 0;
+        _tabMode.Background = _p.B(_p.Tile);
+        _tabMode.HorizontalAlignment = HorizontalAlignment.Stretch;
 
         foreach (var box in new[] { _hotkey, _autohide })
         {
@@ -481,6 +586,7 @@ public sealed class SettingsWindow : Window
             _store.Settings.Pinned = _savepin.IsChecked == true;
             _store.Settings.SearchTooltips = _searchtip.IsChecked == true;
             _store.Settings.CloseSearchAfterLaunch = _closesearch.IsChecked == true;
+            _store.Settings.TabMode = _tabMode.SelectedIndex == 1 ? "single" : "wrap";
             _changed = true;
             Close(true);
         };
@@ -495,12 +601,82 @@ public sealed class SettingsWindow : Window
         buttons.Children.Add(restore);
         buttons.Children.Add(save);
 
+        Button Small(string key, Func<Task> onClick)
+        {
+            var b = new Button
+            {
+                Content = I18n.T(lang, key),
+                Background = _p.B(_p.Tile),
+                Foreground = _p.TextBrush,
+                Padding = new Thickness(10, 4, 10, 4),
+                CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(0)
+            };
+            b.Click += async (_, _) => await onClick();
+            return b;
+        }
+
+        async Task Export(bool settings)
+        {
+            try
+            {
+                var file = await StorageProvider.SaveFilePickerAsync(new Avalonia.Platform.Storage.FilePickerSaveOptions
+                {
+                    Title = I18n.T(lang, settings ? "settings.file" : "shortcuts.file"),
+                    SuggestedFileName = settings ? "launchboard-settings.json" : "launchboard-shortcuts.json",
+                    DefaultExtension = "json"
+                });
+                if (file is null) return;
+                if (settings) StoreIO.ExportSettings(_store, file.Path.LocalPath);
+                else StoreIO.ExportShortcuts(_store, file.Path.LocalPath);
+                _note.Text = I18n.T(lang, "export.done") + ": " + System.IO.Path.GetFileName(file.Path.LocalPath);
+            }
+            catch (Exception ex)
+            {
+                _note.Text = I18n.T(lang, "export.failed") + ": " + ex.Message;
+            }
+        }
+
+        async Task Import(bool settings)
+        {
+            try
+            {
+                var picked = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+                {
+                    Title = I18n.T(lang, settings ? "settings.file" : "shortcuts.file"),
+                    AllowMultiple = false
+                });
+                var path = picked.Count > 0 ? picked[0].Path.LocalPath : null;
+                if (string.IsNullOrEmpty(path)) return;
+                var ok = settings ? StoreIO.ImportSettings(_store, path) : StoreIO.ImportShortcuts(_store, path);
+                _changed = true;
+                _note.Text = (ok ? I18n.T(lang, "import.done") : I18n.T(lang, "export.failed")) + ": " + System.IO.Path.GetFileName(path);
+            }
+            catch (Exception ex)
+            {
+                _note.Text = I18n.T(lang, "export.failed") + ": " + ex.Message;
+            }
+        }
+
+        var files = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(20, 2, 20, 6),
+            FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        files.Children.Add(Small("export.settings", () => Export(true)));
+        files.Children.Add(Small("import.settings", () => Import(true)));
+        files.Children.Add(Small("export.shortcuts", () => Export(false)));
+        files.Children.Add(Small("import.shortcuts", () => Import(false)));
+
         var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 8), Spacing = 6 };
         stack.Children.Add(Ui.Text(I18n.T(lang, "settings"), 14, _p.TextBrush, FontWeight.SemiBold, _rtl));
         stack.Children.Add(Row(I18n.T(lang, "settings.language"), _lang, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.theme"), _theme, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.hotkey"), _hotkey, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.autohide"), _autohide, lang));
+        stack.Children.Add(Row(I18n.T(lang, "settings.tabs"), _tabMode, lang));
         stack.Children.Add(_corner);
         stack.Children.Add(_desktop);
         stack.Children.Add(_startup);
@@ -513,6 +689,8 @@ public sealed class SettingsWindow : Window
         var root = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Bottom);
         root.Children.Add(buttons);
+        DockPanel.SetDock(files, Dock.Bottom);
+        root.Children.Add(files);
         root.Children.Add(new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
 
         Content = new Border

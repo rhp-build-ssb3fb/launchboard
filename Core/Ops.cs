@@ -79,6 +79,24 @@ public static class ItemOps
         return added;
     }
 
+    /// <summary>
+    /// Moves launcher items into a folder item on the same page. The folder keeps them as its own
+    /// contents, so opening it shows the same grid as the main window rather than a flat list.
+    /// </summary>
+    public static int MoveIntoFolder(Store store, string pageId, IEnumerable<string> ids, string folderId)
+    {
+        var page = store.PageById(pageId);
+        if (page is null) return 0;
+        var folder = page.Items.FirstOrDefault(i => i.Id == folderId && i.Kind == ItemKind.Folder);
+        if (folder is null) return 0;
+        var set = new HashSet<string>(ids);
+        var moving = page.Items.Where(i => i.Id != folderId && set.Contains(i.Id)).ToList();
+        if (moving.Count == 0) return 0;
+        page.Items.RemoveAll(i => moving.Contains(i));
+        folder.Children.AddRange(moving);
+        return moving.Count;
+    }
+
     public static int InsertIndexForId(Page page, string? beforeItemId)
     {
         if (string.IsNullOrEmpty(beforeItemId)) return page.Items.Count;

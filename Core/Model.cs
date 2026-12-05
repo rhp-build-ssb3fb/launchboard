@@ -8,7 +8,7 @@ public enum ItemKind { App, Folder, Url, Doc, Menu, Special, Empty }
 
 public enum ItemSize { Small, Medium, Large }
 
-public enum FolderOpen { Open, Explorer, Menu }
+public enum FolderOpen { Open, Explorer, Menu, Window }
 
 /// <summary>One extra target a button launches after the first, with an optional wait.</summary>
 public sealed class ChainStep
@@ -52,6 +52,15 @@ public sealed class LauncherItem
 
     public List<ChainStep> Chain { get; set; } = new();
 
+    /// <summary>Folder look: accent colour, background image, font and text colour, used by the folder window.</summary>
+    public string FolderColor { get; set; } = "";
+    public string FolderBackground { get; set; } = "";
+    public string FolderFont { get; set; } = "";
+    public string FolderTextColor { get; set; } = "";
+
+    /// <summary>Keeps the item where it is: a pinned item is never moved by a drag.</summary>
+    public bool PinnedPosition { get; set; }
+
     public bool IsMenu => Kind == ItemKind.Menu;
     public bool IsSpecial => Kind == ItemKind.Special;
     public bool IsEmpty => Kind == ItemKind.Empty;
@@ -63,6 +72,8 @@ public sealed class LauncherItem
         RunAsAdmin = RunAsAdmin, Locked = Locked, UseCount = UseCount, LastUsedUnix = LastUsedUnix,
         FocusIfRunning = FocusIfRunning, WindowState = WindowState, FolderMode = FolderMode,
         SpecialAction = SpecialAction,
+        FolderColor = FolderColor, FolderBackground = FolderBackground, FolderFont = FolderFont,
+        FolderTextColor = FolderTextColor, PinnedPosition = PinnedPosition,
         Chain = Chain.Select(c => c.Clone()).ToList(),
         Children = Children.Select(c => c.Clone()).ToList()
     };
@@ -106,6 +117,15 @@ public sealed class Settings
     public bool SearchTooltips { get; set; } = true;
     public bool CloseSearchAfterLaunch { get; set; } = true;
     public int RecentMax { get; set; } = 12;
+
+    /// <summary>How the tab strip lays out: "wrap" onto a second row, or "single" row.</summary>
+    public string TabMode { get; set; } = "wrap";
+
+    /// <summary>Where the window was last time, so it comes back to the same place on the same monitor.</summary>
+    public double WindowLeft { get; set; }
+    public double WindowTop { get; set; }
+    public double WindowWidth { get; set; }
+    public double WindowHeight { get; set; }
 
     public Settings Clone() => (Settings)MemberwiseClone();
 }

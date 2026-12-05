@@ -1,6 +1,23 @@
-## LaunchBoard 1.0.3
+## LaunchBoard 1.0.4
 
 A Windows launcher with CLaunch's feature set, plus the three things he asked for.
+
+**What changed in 1.0.4**
+- **Add by dropping**: files and folders dragged in from Explorer or the desktop become items on the page, landing in the cell under the pointer, keeping the order they were dropped in, with the real icon and the real name and target. The page marks the cell they will land in and shows the same ghost and count the grid uses when dragging out, and the empty part of a nearly empty page takes a drop too. A name already on the page is never overwritten: both stay and the newcomer becomes "name (2)".
+- **Drop onto a folder tile**: what you drop goes inside that folder, which is the same list the folder menu shows. A plain drop moves, Ctrl copies, and a name already in the folder gets a free one instead of replacing it.
+- **Pin on top**: the pin button in the title bar keeps the window above other windows and lights while it is on. A pinned window never hides itself when the pointer leaves, and neither does one while the pointer is inside it or the search box has the caret.
+- **Resize from every edge**: the window is resized by dragging any of its four edges or four corners, with the grip lit while you drag.
+- **Continuous zoom**: Ctrl+wheel over the window grows and shrinks the items smoothly, a step at a time, and the footer keeps the -/+/percentage buttons and the small, medium and large presets.
+- **No limit on items per page**: a page takes as many items as you put on it. The grid scrolls inside the window instead of the items being pushed out, and the footer stays where it is.
+- **Folders**: a new folder is made in the page it was made from and items move inside it. A folder opens in its own window with the same layout, tabs off, and its own name, accent colour, background picture, font and text colour, and it can be pinned in place like the main window.
+- **Export and import**: settings and shortcuts each export to one file and import back from it, four buttons in Settings.
+- **The + never leaves**: the add-page button sits beside the tab strip and stays visible however many pages there are.
+- **Tabs wrap**: tabs wrap onto a second row by default, right to left in Arabic, and can be set to a single scrolling row. The + is there in both modes.
+- **Keyboard**: arrows move the selection, Enter launches it, F2 renames, Delete removes, a letter launches the item that carries that letter, Alt+letter does the same, and Esc closes the window. F3 or Ctrl+F puts the caret in the search box; Enter there launches the first result and Esc clears the box and hands the keys back to the grid.
+- **Search everywhere**: the box searches every page and every folder, not only the page in front, and each result says which page it is on.
+- **Undo**: Ctrl+Z undoes a delete, a move or a rename exactly, and Ctrl+Y or Ctrl+Shift+Z redoes it.
+- **Reorder**: items are dragged to a new cell inside a page or a folder, or onto another page's tab, with several selected items moving together.
+- **Window place remembered per monitor**: the window reopens where it was left on the monitor it was left on, and is pulled back inside the visible work area if that screen is gone or smaller now.
 
 **What changed in 1.0.3**
 - **Folder icons come from Windows**: a folder button now draws the folder icon the shell itself draws, at the size the tile needs, so it carries the same colour and shape as the folder in Explorer instead of the flat orange glyph we painted. It is taken from the shell's largest image list and cached per size, so the grid does not pay for it on every paint. The drawn folder stays as the fallback when the shell gives nothing.
@@ -24,7 +41,7 @@ A Windows launcher with CLaunch's feature set, plus the three things he asked fo
 Pages with tabs and wheel switching, submenus, folder/URL/program/file items, per-item shortcut letter, drag-and-drop registration, tooltips, two view modes, pinned window, hide when the cursor leaves, backup and restore, portable relative paths, Arabic and English UI, dark and light themes.
 
 **Install**
-Download `LaunchBoard-1.0.3-win-x64.exe` and run it. Nothing else to install: the .NET runtime is inside the file. Settings live in `%APPDATA%\LaunchBoard\launchboard.json`, with dated backups in `backups\`.
+Download `LaunchBoard-1.0.4-win-x64.exe` and run it. Nothing else to install: the .NET runtime is inside the file. Settings live in `%APPDATA%\LaunchBoard\launchboard.json`, with dated backups in `backups\`.
 
 **Screens** are attached to this release, rendered by the app itself in the build.
 

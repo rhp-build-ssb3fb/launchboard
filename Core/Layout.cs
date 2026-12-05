@@ -68,4 +68,15 @@ public static class LayoutEngine
         var n = (int)Math.Floor((availableWidth - m.Pad * 2 + m.Gap) / m.Cell);
         return Math.Clamp(n, 1, 40);
     }
+
+    /// <summary>
+    /// Rows a page needs for its item count, never fewer than the grid's own rows. A page has no cap,
+    /// so a page with more items than the grid holds simply gets more rows.
+    /// </summary>
+    public static int RowsFor(int count, int columns, int minRows)
+    {
+        var cols = Math.Max(1, columns);
+        var needed = (int)Math.Ceiling(Math.Max(0, count) / (double)cols);
+        return Math.Max(Math.Max(1, minRows), Math.Max(1, needed));
+    }
 }

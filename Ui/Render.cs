@@ -141,6 +141,92 @@ public static class Render
         var item = new ItemDialogWindow("ar", Store.CreateDefault().Pages[0].Items[0]);
         Shot(item, "item-dialog-ar.png");
 
+        var dropDir = Path.Combine(Path.GetTempPath(), "launchboard-drop");
+        if (Directory.Exists(dropDir)) Directory.Delete(dropDir, true);
+        Directory.CreateDirectory(dropDir);
+        var dropFiles = new List<string>();
+        void DropFile(string name, string text)
+        {
+            var file = Path.Combine(dropDir, name);
+            File.WriteAllText(file, text);
+            dropFiles.Add(file);
+        }
+        DropFile("\u062A\u0642\u0631\u064A\u0631 \u0627\u0644\u0631\u0628\u0639 \u0627\u0644\u0631\u0627\u0628\u0639.pdf", "%PDF-1.4 sample");
+        DropFile("meeting-notes.txt", "notes");
+        var dropFolder = Path.Combine(dropDir, "\u0645\u0634\u0631\u0648\u0639 \u062C\u062F\u064A\u062F");
+        Directory.CreateDirectory(dropFolder);
+        dropFiles.Add(dropFolder);
+
+        var preview = new MainWindow(Store.CreateDefault(), dataPath);
+        preview.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0));
+        preview.ShowDropPreview(3, dropFiles.Count);
+        Shot(preview, "drop-preview-ar.png");
+
+        var dropped = new MainWindow(Store.CreateDefault(), dataPath);
+        dropped.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0));
+        dropped.DropPathsAt(3, dropFiles);
+        Shot(dropped, "drop-after-ar.png");
+
+        var pinned = new MainWindow(Store.CreateDefault(), dataPath);
+        pinned.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0, Pinned: true,
+            Caption: "\u0645\u062B\u0628\u0651\u062A"));
+        Shot(pinned, "pinned-ar.png");
+
+        var grips = new MainWindow(Store.CreateDefault(), dataPath);
+        grips.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0, ShowGrips: true,
+            Caption: "\u062D\u0648\u0627\u0641 \u0627\u0644\u0633\u062D\u0628"));
+        Shot(grips, "resize-grips-ar.png");
+
+        var zoomed = new MainWindow(Store.CreateDefault(), dataPath);
+        zoomed.ApplyRenderState(new RenderState(Scale: 1.35, Lang: "ar", Theme: "dark", PageIndex: 0,
+            Caption: "135%"));
+        Shot(zoomed, "zoom-ctrl-wheel-ar.png");
+
+        var manyPages = Store.CreateDefault();
+        for (var i = 0; i < 11; i++) manyPages.Pages.Add(new Page { Name = "\u0635\u0641\u062D\u0629 " + (i + 4) });
+        var tabbed = new MainWindow(manyPages, dataPath);
+        tabbed.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0));
+        Shot(tabbed, "tabs-two-rows-ar.png");
+
+        var folderStore = Store.CreateDefault();
+        var folderItem = new LauncherItem
+        {
+            Name = "\u0645\u0634\u0631\u0648\u0639 \u0627\u0644\u062A\u0635\u0645\u064A\u0645",
+            Kind = ItemKind.Folder,
+            FolderMode = FolderOpen.Window,
+            FolderColor = "#A78BFA",
+            FolderTextColor = "#C7B4FF",
+            FolderFont = "Tahoma"
+        };
+        var folderBackdrop = Path.Combine(Path.GetTempPath(), "launchboard-folder-backdrop.png");
+        try
+        {
+            File.WriteAllBytes(folderBackdrop, Convert.FromBase64String(
+                "iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAGUlEQVR4nGPMs1nxg+EXJmJh+MuAFQxOCQCdKRX5E25crgAAAABJRU5ErkJggg=="));
+            folderItem.FolderBackground = folderBackdrop;
+        }
+        catch { }
+        folderItem.Children.AddRange(new[]
+        {
+            new LauncherItem { Name = "\u0627\u0644\u0645\u0648\u0627\u0642\u0639", Kind = ItemKind.Url, Target = "https://example.com" },
+            new LauncherItem { Name = "\u0627\u0644\u0645\u0644\u0641\u0627\u062A", Kind = ItemKind.Folder, Target = "C:\\Design" },
+            new LauncherItem { Name = "Figma", Kind = ItemKind.App, Target = "C:\\Program Files\\Figma\\Figma.exe" },
+            new LauncherItem { Name = "\u0645\u0644\u0627\u062D\u0638\u0627\u062A.txt", Kind = ItemKind.Doc, Target = "C:\\Design\\\u0645\u0644\u0627\u062D\u0638\u0627\u062A.txt" },
+            new LauncherItem { Name = "Drive", Kind = ItemKind.Url, Target = "https://drive.google.com" }
+        });
+        var folderWin = new MainWindow(folderStore, dataPath, folderItem, null);
+        folderWin.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0,
+            Caption: "\u0645\u062C\u0644\u062F \u0628\u0644\u0648\u0646\u0647 \u0648\u062E\u0637\u0647"));
+        Shot(folderWin, "folder-window-ar.png");
+
+        try
+        {
+            var exported = Store.CreateDefault();
+            StoreIO.ExportSettings(exported, Path.Combine(outDir, "export-settings.json"));
+            StoreIO.ExportShortcuts(exported, Path.Combine(outDir, "export-shortcuts.json"));
+        }
+        catch (Exception ex) { Console.WriteLine("export files failed: " + ex.Message); }
+
         var sizePaths = new List<string>();
         var sizeLabels = new List<string>();
         foreach (var size in new[] { ItemSize.Small, ItemSize.Medium, ItemSize.Large })

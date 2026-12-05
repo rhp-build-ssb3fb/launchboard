@@ -26,7 +26,9 @@ public sealed record RenderState(
     int[]? Selected = null,
     int GhostCount = 0,
     string Caption = "",
-    ItemSize Size = ItemSize.Medium);
+    ItemSize Size = ItemSize.Medium,
+    bool Pinned = false,
+    bool ShowGrips = false);
 
 public sealed class MainWindow : Window
 {
@@ -67,25 +69,63 @@ public sealed class MainWindow : Window
     private DateTime _lastClick = DateTime.MinValue;
     private string _lastClickId = "";
     private bool _ready;
+    private readonly LauncherItem? _folderOwner;
+    private readonly Action? _folderChanged;
+    private bool _userSized;
+    private FontFamily _font = Ui.Font;
+    private Button? _pinButton;
+    private ScrollViewer? _tabScroll;
+    private Border? _tabWrap;
+    private Panel? _tabStrip;
+    private ScrollViewer? _contentScroll;
+    private readonly List<Border> _grips = new();
+    private bool _showGrips;
+    private Color? _lookAccent;
+    private Color? _lookText;
+    private Border? _addTabButton;
 
     public Store Store => _store;
     public double CurrentScale => _scale;
 
-    public MainWindow(Store store, string dataPath)
+    public MainWindow(Store store, string dataPath) : this(store, dataPath, null, null) { }
+
+    /// <summary>
+    /// A window over one folder item: same grid, same zoom, same drag and drop as the main window, with
+    /// the folder's own name, colour, font, text colour and background. Null owner is the launcher itself.
+    /// </summary>
+    public MainWindow(Store store, string dataPath, LauncherItem? folder, Action? folderChanged)
     {
+        _folderOwner = folder;
+        _folderChanged = folderChanged;
+        if (folder is not null)
+        {
+            var one = new Store { Settings = store.Settings };
+            one.Pages.Add(new Page { Name = folder.Name, Items = folder.Children, Size = store.Active.Size });
+            store = one;
+        }
         _store = store;
         _dataPath = dataPath;
         _scale = LayoutEngine.ClampScale(store.Settings.Scale <= 0 ? 1.0 : store.Settings.Scale);
         _p = Palette.For(store.Settings.Theme);
+        if (folder is not null)
+        {
+            if (!string.IsNullOrWhiteSpace(folder.FolderColor) && Color.TryParse(folder.FolderColor, out var fc)) { _p.Accent = fc; _lookAccent = fc; }
+            if (!string.IsNullOrWhiteSpace(folder.FolderTextColor) && Color.TryParse(folder.FolderTextColor, out var tc)) { _p.Text = tc; _lookText = tc; }
+            if (!string.IsNullOrWhiteSpace(folder.FolderFont))
+            {
+                try { _font = FontFamily.Parse(folder.FolderFont); } catch { _font = Ui.Font; }
+            }
+        }
         _pinned = store.Settings.Pinned;
 
-        Title = "LaunchBoard";
+        Title = folder?.Name ?? "LaunchBoard";
         SystemDecorations = SystemDecorations.None;
-        CanResize = false;
+        CanResize = true;
+        Topmost = _pinned;
         ShowInTaskbar = true;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Brushes.Transparent;
-        FontFamily = Ui.Font;
+        FontFamily = _font;
 
         _resultsScroll = new ScrollViewer
         {
@@ -106,6 +146,18 @@ public sealed class MainWindow : Window
         Content = BuildRoot();
         _ready = true;
         RefreshAll();
+        if (folder is not null && !string.IsNullOrWhiteSpace(folder.FolderBackground) && System.IO.File.Exists(folder.FolderBackground))
+        {
+            try
+            {
+                var bmp = new Avalonia.Media.Imaging.Bitmap(folder.FolderBackground);
+                _backdrop = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill, Opacity = 0.55 };
+                _root.Background = _backdrop;
+            }
+            catch { }
+        }
+        PositionChanged += (_, _) => RememberGeometry();
+        SizeChanged += (_, _) => RememberGeometry();
     }
 
     private bool Rtl => I18n.IsRtl(_store.Settings.Language);
@@ -127,23 +179,60 @@ public sealed class MainWindow : Window
 
     private Control BuildRoot()
     {
-        var stack = new StackPanel { Orientation = Orientation.Vertical };
+        var stack = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto") };
         stack.Children.Add(_titleBar);
-        stack.Children.Add(new Border
+        _tabScroll = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto
+        };
+        _addTabButton = new Border
+        {
+            Padding = new Thickness(8 * _scale, 4 * _scale, 8 * _scale, 4 * _scale),
+            CornerRadius = new CornerRadius(7 * _scale),
+            Background = Brushes.Transparent,
+            BorderBrush = _p.B(_p.Line),
+            BorderThickness = new Thickness(1),
+            Cursor = new Cursor(StandardCursorType.Hand),
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(6, 0, 0, 0),
+            Child = Glyphs.Make(Glyphs.Plus, _p.DimBrush, 11 * _scale, 1.6)
+        };
+        _addTabButton.PointerPressed += (_, _) => AddPage();
+        ToolTip.SetTip(_addTabButton, L("page.add"));
+        _tabWrap = new Border { IsVisible = false, MaxHeight = 80 * _scale };
+        var tabHost = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        tabHost.Children.Add(_tabWrap);
+        tabHost.Children.Add(_tabScroll);
+        Grid.SetColumn(_addTabButton, 1);
+        tabHost.Children.Add(_addTabButton);
+        var tabShell = new Border
         {
             Padding = new Thickness(10, 2, 10, 6),
-            Child = new ScrollViewer
-            {
-                Content = _tabs,
-                HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Hidden,
-                VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
-            }
-        });
+            Child = tabHost,
+            IsVisible = _folderOwner is null
+        };
+        Grid.SetRow(tabShell, 1);
+        stack.Children.Add(tabShell);
+        Grid.SetRow(_searchShell, 2);
         stack.Children.Add(_searchShell);
-        stack.Children.Add(_content);
-        stack.Children.Add(BuildFooter());
+        _contentScroll = new ScrollViewer
+        {
+            Content = _content,
+            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled
+        };
+        Grid.SetRow(_contentScroll, 3);
+        stack.Children.Add(_contentScroll);
+        var footer = BuildFooter();
+        Grid.SetRow(footer, 4);
+        stack.Children.Add(footer);
 
-        return new Border
+        _root = new Border
         {
             Background = _p.B(_p.Window),
             BorderBrush = _p.B(_p.Line),
@@ -152,7 +241,68 @@ public sealed class MainWindow : Window
             ClipToBounds = true,
             Child = stack
         };
+        var root = new Grid();
+        root.Children.Add(_root);
+        AddResizeGrips(root);
+        return root;
     }
+
+    /// <summary>Every edge and corner resizes the window, the way a normal window does.</summary>
+    private void AddResizeGrips(Grid root)
+    {
+        void Grip(WindowEdge edge, HorizontalAlignment h, VerticalAlignment v, double w, double ht, StandardCursorType cursor)
+        {
+            var grip = new Border
+            {
+                HorizontalAlignment = h,
+                VerticalAlignment = v,
+                Background = Brushes.Transparent,
+                Cursor = new Cursor(cursor),
+                IsHitTestVisible = true
+            };
+            if (!double.IsNaN(w)) grip.Width = w;
+            if (!double.IsNaN(ht)) grip.Height = ht;
+            grip.PointerPressed += (_, e) =>
+            {
+                _userSized = true;
+                BeginResizeDrag(edge, e);
+                e.Handled = true;
+            };
+            _grips.Add(grip);
+            root.Children.Add(grip);
+        }
+        const double edge = 5;
+        const double corner = 16;
+        Grip(WindowEdge.North, HorizontalAlignment.Stretch, VerticalAlignment.Top, double.NaN, edge, StandardCursorType.TopSide);
+        Grip(WindowEdge.South, HorizontalAlignment.Stretch, VerticalAlignment.Bottom, double.NaN, edge, StandardCursorType.BottomSide);
+        Grip(WindowEdge.West, HorizontalAlignment.Left, VerticalAlignment.Stretch, edge, double.NaN, StandardCursorType.LeftSide);
+        Grip(WindowEdge.East, HorizontalAlignment.Right, VerticalAlignment.Stretch, edge, double.NaN, StandardCursorType.RightSide);
+        Grip(WindowEdge.NorthWest, HorizontalAlignment.Left, VerticalAlignment.Top, corner, corner, StandardCursorType.TopLeftCorner);
+        Grip(WindowEdge.NorthEast, HorizontalAlignment.Right, VerticalAlignment.Top, corner, corner, StandardCursorType.TopRightCorner);
+        Grip(WindowEdge.SouthWest, HorizontalAlignment.Left, VerticalAlignment.Bottom, corner, corner, StandardCursorType.BottomLeftCorner);
+        Grip(WindowEdge.SouthEast, HorizontalAlignment.Right, VerticalAlignment.Bottom, corner, corner, StandardCursorType.BottomRightCorner);
+    }
+
+    /// <summary>Keeps the window where the user put it, so the next run opens in the same place.</summary>
+    private void RememberGeometry()
+    {
+        if (_folderOwner is not null || !_ready || Width <= 0 || Height <= 0) return;
+        var scaling = 1.0;
+        try
+        {
+            var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+            if (screen is not null && screen.Scaling > 0) scaling = screen.Scaling;
+        }
+        catch { }
+        _store.Settings.WindowLeft = Position.X / scaling;
+        _store.Settings.WindowTop = Position.Y / scaling;
+        _store.Settings.WindowWidth = Width;
+        _store.Settings.WindowHeight = Height;
+    }
+
+    private Border? _root;
+    private Border? _captionChip;
+    private ImageBrush? _backdrop;
 
     private Border BuildTitleBar()
     {
@@ -178,21 +328,33 @@ public sealed class MainWindow : Window
 
         _caption.FontSize = 11.5 * _scale;
         _caption.Foreground = _p.DimBrush;
+        _caption.FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _caption.FontFamily = Ui.Font;
         _caption.VerticalAlignment = VerticalAlignment.Center;
-        _caption.Margin = new Thickness(14, 0, 0, 0);
+        _caption.Margin = new Thickness(0);
         _caption.TextTrimming = TextTrimming.CharacterEllipsis;
+        _captionChip = new Border
+        {
+            Padding = new Thickness(7 * _scale, 2 * _scale, 7 * _scale, 2 * _scale),
+            CornerRadius = new CornerRadius(6 * _scale),
+            BorderThickness = new Thickness(1),
+            VerticalAlignment = VerticalAlignment.Center,
+            HorizontalAlignment = Rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+            Margin = Rtl ? new Thickness(0, 0, 10, 0) : new Thickness(10, 0, 0, 0),
+            Child = _caption
+        };
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(IconButton(Glyphs.Pin, L("pin"), TogglePin));
+        _pinButton = IconButton(Glyphs.Pin, L("pin"), TogglePin);
+        right.Children.Add(_pinButton);
         right.Children.Add(IconButton(Glyphs.Gear, L("settings"), OpenSettings));
         right.Children.Add(IconButton(Glyphs.Close, L("close"), Hide));
 
         Grid.SetColumn(left, 0);
-        Grid.SetColumn(_caption, 1);
+        Grid.SetColumn(_captionChip, 1);
         Grid.SetColumn(right, 2);
         grid.Children.Add(left);
-        grid.Children.Add(_caption);
+        grid.Children.Add(_captionChip);
         grid.Children.Add(right);
         bar.Child = grid;
         bar.PointerPressed += (_, e) =>
@@ -229,6 +391,7 @@ public sealed class MainWindow : Window
         _search.Padding = new Thickness(4, 6, 4, 6);
         _search.FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _search.TextChanged += (_, _) => { if (_ready) RefreshResults(); };
+        _search.KeyDown += OnSearchKeyDown;
 
         var icon = Glyphs.Make(Glyphs.Search, _p.DimBrush, 14 * _scale, 1.7);
         icon.Margin = new Thickness(8, 0, 4, 0);
@@ -324,6 +487,8 @@ public sealed class MainWindow : Window
     public void RefreshAll()
     {
         _p = Palette.For(_store.Settings.Theme);
+        if (_lookAccent is { } lookAccent) _p.Accent = lookAccent;
+        if (_lookText is { } lookText) _p.Text = lookText;
         _scale = LayoutEngine.ClampScale(_scale);
         _store.Settings.Scale = _scale;
         RefreshChromeText();
@@ -343,6 +508,13 @@ public sealed class MainWindow : Window
         _titleText.Text = L("app.name");
         _titleText.Foreground = _p.TextBrush;
         _caption.Foreground = _p.DimBrush;
+        _caption.FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        if (_captionChip is not null)
+        {
+            _captionChip.Background = _p.B(_p.Tile);
+            _captionChip.BorderBrush = _p.B(_p.Line);
+            _captionChip.IsVisible = !string.IsNullOrWhiteSpace(_caption.Text);
+        }
         _titleBar.Background = _p.B(_p.Surface);
         _titleBar.BorderBrush = _p.B(_p.Line);
 
@@ -354,11 +526,20 @@ public sealed class MainWindow : Window
         _footerBar.Background = _p.B(_p.Surface);
         _footerBar.BorderBrush = _p.B(_p.Line);
 
-        if (Content is Border root)
+        if (_root is not null)
         {
-            root.Background = _p.B(_p.Window);
-            root.BorderBrush = _p.B(_p.Line);
+            _root.Background = _backdrop ?? _p.B(_p.Window);
+            _root.BorderBrush = _p.B(_p.Line);
         }
+        if (_pinButton is not null)
+        {
+            _pinButton.Content = Glyphs.Make(Glyphs.Pin, _pinned ? _p.B(_p.Accent) : _p.DimBrush, 15 * _scale, 1.5);
+            _pinButton.Background = _pinned ? _p.B(_p.AccentSoft) : Brushes.Transparent;
+        }
+        foreach (var grip in _grips)
+            grip.Background = _showGrips
+                ? new SolidColorBrush(Color.FromArgb(130, _p.Accent.R, _p.Accent.G, _p.Accent.B))
+                : Brushes.Transparent;
     }
 
     /// <summary>
@@ -379,7 +560,12 @@ public sealed class MainWindow : Window
 
     private void RefreshTabs()
     {
-        _tabs.Children.Clear();
+        var single = _store.Settings.TabMode == "single";
+        Panel strip = single
+            ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 }
+            : new TabStrip { Rtl = Rtl, FlowDirection = FlowDirection.LeftToRight };
+        _tabStrip = strip;
+
         for (var i = 0; i < _store.Pages.Count; i++)
         {
             var index = i;
@@ -393,6 +579,7 @@ public sealed class MainWindow : Window
                 BorderBrush = _p.B(active ? _p.Accent : _p.Line),
                 BorderThickness = new Thickness(1),
                 Cursor = new Cursor(StandardCursorType.Hand),
+                Margin = new Thickness(0),
                 Child = Ui.Text(page.Name, 11.5 * _scale, active ? Brushes.White : _p.DimBrush, active ? FontWeight.SemiBold : FontWeight.Normal, Rtl)
             };
             tab.PointerPressed += (_, e) =>
@@ -416,20 +603,28 @@ public sealed class MainWindow : Window
                 RefreshStatus();
                 Save();
             };
-            _tabs.Children.Add(tab);
+            strip.Children.Add(tab);
         }
-        var add = new Border
+
+        if (_tabScroll is not null && _tabWrap is not null)
         {
-            Padding = new Thickness(8 * _scale, 4 * _scale, 8 * _scale, 4 * _scale),
-            CornerRadius = new CornerRadius(7 * _scale),
-            Background = Brushes.Transparent,
-            BorderBrush = _p.B(_p.Line),
-            BorderThickness = new Thickness(1),
-            Cursor = new Cursor(StandardCursorType.Hand),
-            Child = Glyphs.Make(Glyphs.Plus, _p.DimBrush, 11 * _scale, 1.6)
-        };
-        add.PointerPressed += (_, _) => AddPage();
-        _tabs.Children.Add(add);
+            _tabScroll.IsVisible = single;
+            _tabWrap.IsVisible = !single;
+            _tabScroll.MaxHeight = 40 * _scale;
+            _tabWrap.MaxHeight = 80 * _scale;
+            if (single)
+            {
+                _tabScroll.Content = strip;
+                _tabScroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+                _tabScroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+            }
+            else
+            {
+                // the strip is measured against the real width here, so it wraps instead of running off
+                strip.HorizontalAlignment = Rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+                _tabWrap.Child = strip;
+            }
+        }
     }
 
     private void ShowPageMenu(int index)
@@ -439,6 +634,9 @@ public sealed class MainWindow : Window
         rename.Click += (_, _) => RenamePage(index);
         var del = new MenuItem { Header = L("page.delete") };
         del.Click += (_, _) => DeletePage(index);
+        var newFolder = new MenuItem { Header = L("folder.new") };
+        newFolder.Click += (_, _) => NewFolder();
+        menu.Items.Add(newFolder);
         var sort = new MenuItem { Header = L("menu.sort") };
         sort.Click += (_, _) => SortItems();
         var launchAll = new MenuItem { Header = L("menu.launch.all") };
@@ -447,7 +645,7 @@ public sealed class MainWindow : Window
         menu.Items.Add(sort);
         menu.Items.Add(launchAll);
         menu.Items.Add(del);
-        menu.Open(_tabs);
+        menu.Open(_tabStrip ?? (Control)_tabs);
     }
 
     private void RefreshGrid()
@@ -614,7 +812,23 @@ public sealed class MainWindow : Window
         if (item.Kind == ItemKind.Folder)
         {
             DragDrop.SetAllowDrop(tile, true);
-            tile.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = DragDropEffects.Copy);
+            void Restore()
+            {
+                var on = _selected.Contains(item.Id);
+                tile.Background = _p.B(on ? Blend(_p.TileHover, _p.Accent, 0.18) : _p.Tile);
+                tile.BorderBrush = _p.B(on ? _p.Accent : _p.Line);
+                tile.BorderThickness = new Thickness(on ? 2 : 1);
+            }
+            tile.AddHandler(DragDrop.DragOverEvent, (_, e) =>
+            {
+                if (DropPaths(e).Count == 0) return;
+                e.DragEffects = e.KeyModifiers.HasFlag(KeyModifiers.Control) ? DragDropEffects.Copy : DragDropEffects.Move;
+                tile.BorderBrush = _p.B(_p.Accent);
+                tile.BorderThickness = new Thickness(2.5);
+                _caption.Text = L("drop.into.folder");
+                e.Handled = true;
+            });
+            tile.AddHandler(DragDrop.DragLeaveEvent, (_, _) => { Restore(); _caption.Text = ""; });
             tile.AddHandler(DragDrop.DropEvent, (_, e) => OnTileDrop(e, item));
         }
 
@@ -702,6 +916,20 @@ public sealed class MainWindow : Window
             var target = HitTestTile(pos);
             var page = _store.Active;
             var ids = page.Items.Where(i => _selected.Contains(i.Id)).Select(i => i.Id).ToList();
+            if (target is not null && target.Value.Item.Kind == ItemKind.Folder && !ids.Contains(target.Value.Item.Id))
+            {
+                _undo.Push("into-folder", _store);
+                var into = ItemOps.MoveIntoFolder(_store, page.Id, ids, target.Value.Item.Id);
+                if (into > 0)
+                {
+                    _selected.Clear();
+                    Save();
+                    RefreshGrid();
+                    RefreshStatus();
+                    _caption.Text = I18n.Count(_store.Settings.Language, "drop.moved", into);
+                }
+                return;
+            }
             if (ids.Count > 0)
             {
                 var insert = target is null ? page.Items.Count : target.Value.Index;
@@ -806,6 +1034,9 @@ public sealed class MainWindow : Window
         del.Click += (_, _) => DeleteSelection();
         var dup = new MenuItem { Header = L("menu.duplicate") };
         dup.Click += (_, _) => DuplicateSelection();
+        var newFolder = new MenuItem { Header = L("folder.new") };
+        newFolder.Click += (_, _) => NewFolder();
+        menu.Items.Add(newFolder);
         var sort = new MenuItem { Header = L("menu.sort") };
         sort.Click += (_, _) => SortItems();
         var emptyBtn = new MenuItem { Header = L("menu.insert.empty") };
@@ -1025,15 +1256,39 @@ public sealed class MainWindow : Window
     {
         var m = M;
         var cols = Math.Max(1, _store.Settings.Columns);
-        var rows = Math.Max(1, _store.Settings.Rows);
+        var rows = LayoutEngine.RowsFor(_store.Active.Items.Count, cols, _store.Settings.Rows);
         var width = LayoutEngine.ContentWidth(cols, m) + 2;
         var height = 34 * _scale + 44 * _scale + 42 * _scale + LayoutEngine.ContentHeight(rows, m) + 34 * _scale + 4;
         MinWidth = 560;
         MinHeight = 380;
-        Width = Math.Max(560, width);
-        Height = Math.Max(240, height);
         _content.Width = width;
         _content.Height = LayoutEngine.ContentHeight(rows, m);
+
+        var cap = 940.0;
+        try
+        {
+            var screen = Screens.ScreenFromWindow(this) ?? Screens.Primary;
+            if (screen is not null && screen.Scaling > 0) cap = Math.Max(420, screen.WorkingArea.Height / screen.Scaling - 40);
+        }
+        catch { }
+        if (_contentScroll is not null)
+            _contentScroll.MaxHeight = Math.Max(160, Math.Min(height, cap));
+
+        var w = Math.Max(560, width);
+        var h = Math.Min(Math.Max(240, height), cap);
+        if (_store.Settings.WindowWidth > 0 && _folderOwner is null)
+        {
+            w = Math.Max(w, _store.Settings.WindowWidth);
+            h = Math.Max(h, Math.Min(_store.Settings.WindowHeight, cap));
+        }
+        if (_userSized)
+        {
+            if (Width < w) Width = w;
+            if (Height < h) Height = h;
+            return;
+        }
+        Width = w;
+        Height = h;
     }
 
     // ---------- actions ----------
@@ -1047,6 +1302,7 @@ public sealed class MainWindow : Window
             return;
         }
         if (item.IsSpecial) { RunSpecial(item); return; }
+        if (item.Kind == ItemKind.Folder && item.FolderMode == FolderOpen.Window) { OpenFolderWindow(item); return; }
         if (item.Kind == ItemKind.Folder && item.FolderMode == FolderOpen.Menu) { ShowFolderMenu(item); return; }
         try
         {
@@ -1244,10 +1500,47 @@ public sealed class MainWindow : Window
         menu.Open(this);
     }
 
+    /// <summary>
+    /// A folder item opens in a window of its own that is the same grid as the launcher: same tiles, same
+    /// zoom, same drag and drop, carrying the folder's name, colour, font, text colour and background.
+    /// </summary>
+    private void OpenFolderWindow(LauncherItem item)
+    {
+        var win = new MainWindow(_store, _dataPath, item, () =>
+        {
+            Save();
+            RefreshGrid();
+            RefreshStatus();
+        });
+        win.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        win.Show(this);
+    }
+
+    /// <summary>A new folder on this page: empty, opening as a grid, ready to have items dropped inside.</summary>
+    private void NewFolder()
+    {
+        _undo.Push("new-folder", _store);
+        var page = _store.Active;
+        var item = new LauncherItem
+        {
+            Name = DropOps.UniqueName(page, L("folder.new")),
+            Kind = ItemKind.Folder,
+            FolderMode = FolderOpen.Window
+        };
+        page.Items.Add(item);
+        _selected.Clear();
+        _selected.Add(item.Id);
+        Save();
+        RefreshGrid();
+        RefreshStatus();
+    }
+
     private void TogglePin()
     {
         _pinned = !_pinned;
         _store.Settings.Pinned = _pinned;
+        Topmost = _pinned;
+        RefreshChromeText();
         RefreshStatus();
         Save();
     }
@@ -1375,41 +1668,135 @@ public sealed class MainWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>
+    /// Files dropped on a folder tile go inside that folder. Moving is the plain drop, Ctrl copies, and
+    /// the folder menu lists the same directory so the two always show the same contents.
+    /// </summary>
     private void OnTileDrop(DragEventArgs e, LauncherItem item)
     {
-        var files = e.Data.GetFiles()?.Select(f => f.TryGetLocalPath()).Where(p => !string.IsNullOrEmpty(p)).ToList();
-        if (files is null || files.Count == 0) return;
+        var paths = DropPaths(e);
+        if (paths.Count == 0) return;
         var target = PathTools.Resolve(item.Target);
-        var move = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var n = 0;
-        try
-        {
-            foreach (var f in files)
-            {
-                var dest = Path.Combine(target, Path.GetFileName(f!));
-                if (move)
-                {
-                    if (Directory.Exists(f)) Directory.Move(f!, dest);
-                    else File.Move(f!, dest, true);
-                }
-                else
-                {
-                    if (Directory.Exists(f)) CopyFolder(f!, dest);
-                    else File.Copy(f!, dest, true);
-                }
-                n++;
-            }
-            _caption.Text = L("done") + ": " + n;
-        }
-        catch (Exception ex) { _caption.Text = L("error.launch") + ": " + ex.Message; }
+        var copy = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var (done, error) = DropOps.IntoFolder(paths, target, copy);
+        _caption.Text = error.Length > 0
+            ? L("error.launch") + ": " + error
+            : I18n.Count(_store.Settings.Language, copy ? "drop.copied" : "drop.moved", done);
         e.Handled = true;
+        RefreshGrid();
     }
 
-    private static void CopyFolder(string from, string to)
+    // ---------- drop from Explorer ----------
+
+    private Border? _dropMark;
+    private int _dropIndex = -1;
+
+    /// <summary>Every local path in a drop, in the order the shell handed them over.</summary>
+    private static List<string> DropPaths(DragEventArgs e)
     {
-        Directory.CreateDirectory(to);
-        foreach (var file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
-        foreach (var dir in Directory.GetDirectories(from)) CopyFolder(dir, Path.Combine(to, Path.GetFileName(dir)));
+        var list = new List<string>();
+        try
+        {
+            var files = e.Data.GetFiles();
+            if (files is null) return list;
+            foreach (var f in files)
+            {
+                var p = f.TryGetLocalPath();
+                if (!string.IsNullOrWhiteSpace(p)) list.Add(p);
+            }
+        }
+        catch
+        {
+            // a drop we cannot read is a drop we do not act on
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// The page slot a point lands on. Past the last row it is the end of the page, so the empty area of
+    /// a nearly empty page still takes a drop instead of refusing it.
+    /// </summary>
+    private int SlotAt(Point p)
+    {
+        var m = M;
+        var cols = Math.Max(1, _store.Settings.Columns);
+        var row = (int)Math.Floor((p.Y - m.Pad) / m.Cell);
+        var col = (int)Math.Floor((p.X - m.Pad) / m.Cell);
+        if (row < 0) row = 0;
+        col = Math.Clamp(col, 0, cols - 1);
+        var logical = Rtl ? cols - 1 - col : col;
+        return Math.Clamp(row * cols + logical, 0, _store.Active.Items.Count);
+    }
+
+    /// <summary>
+    /// Marks the cell a drop will land in and shows the same ghost and count the grid uses when dragging
+    /// out, so a drag in and a drag out read as one gesture.
+    /// </summary>
+    public void ShowDropPreview(int slot, int count)
+    {
+        var m = M;
+        var cols = Math.Max(1, _store.Settings.Columns);
+        var at = Math.Clamp(slot, 0, _store.Active.Items.Count);
+        var row = at / cols;
+        var logical = at % cols;
+        var col = Rtl ? cols - 1 - logical : logical;
+
+        HideDropPreview();
+        _dropIndex = at;
+        _dropMark = new Border
+        {
+            Width = m.Button,
+            Height = m.Button,
+            CornerRadius = new CornerRadius(m.Radius),
+            BorderBrush = _p.B(_p.Accent),
+            BorderThickness = new Thickness(2.5),
+            Background = new SolidColorBrush(Color.FromArgb(40, _p.Accent.R, _p.Accent.G, _p.Accent.B)),
+            IsHitTestVisible = false
+        };
+        Canvas.SetLeft(_dropMark, m.Pad + col * m.Cell);
+        Canvas.SetTop(_dropMark, m.Pad + row * m.Cell);
+        _overlay.Children.Add(_dropMark);
+
+        if (count > 0)
+        {
+            if (_ghost is null) ShowGhost(count);
+            MoveGhost(new Point(m.Pad + col * m.Cell + m.Button * 0.62, m.Pad + row * m.Cell + m.Button * 0.58 + m.Cell * 0.75));
+        }
+        _caption.Text = L("drop.hint");
+    }
+
+    public void HideDropPreview()
+    {
+        _dropIndex = -1;
+        if (_dropMark is not null)
+        {
+            _overlay.Children.Remove(_dropMark);
+            _dropMark = null;
+        }
+        HideGhost();
+        if (_caption.Text == L("drop.hint")) _caption.Text = "";
+    }
+
+    /// <summary>
+    /// The one place a drop of outside files lands on the grid: each path becomes an item at the slot
+    /// under the pointer, and a name already on the page keeps both by renaming the newcomer.
+    /// </summary>
+    public List<LauncherItem> DropPathsAt(int slot, IReadOnlyList<string> paths)
+    {
+        HideDropPreview();
+        if (paths.Count == 0) return new List<LauncherItem>();
+        _undo.Push("drop", _store);
+        var added = DropOps.AddPaths(_store, _store.Active.Id, paths, slot);
+        if (added.Count > 0)
+        {
+            _selected.Clear();
+            foreach (var a in added) _selected.Add(a.Id);
+            Save();
+            RefreshGrid();
+            RefreshStatus();
+            _caption.Text = I18n.Count(_store.Settings.Language, "drop.added", added.Count);
+        }
+        return added;
     }
 
     private void DuplicateSelection()
@@ -1574,8 +1961,13 @@ public sealed class MainWindow : Window
 
     public void Save()
     {
-        try { StoreIO.Save(_store, _dataPath); }
-        catch (Exception ex) { Console.WriteLine("save failed: " + ex.Message); }
+        if (_folderOwner is not null)
+        {
+            _folderOwner.Name = _store.Active.Name;
+            _folderChanged?.Invoke();
+            return;
+        }
+        StoreIO.Save(_store, _dataPath);
     }
 
     // ---------- input ----------
@@ -1586,14 +1978,14 @@ public sealed class MainWindow : Window
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var searching = !string.IsNullOrWhiteSpace(_search.Text);
 
-        if (ctrl && e.Key == Key.F) { _search.Focus(); e.Handled = true; return; }
+        if ((ctrl && e.Key == Key.F) || e.Key == Key.F3) { _search.Focus(); _search.SelectAll(); e.Handled = true; return; }
         if (ctrl && e.Key == Key.Z && !shift) { if (_undo.Undo(_store)) { Save(); RefreshAll(); } e.Handled = true; return; }
         if ((ctrl && e.Key == Key.Y) || (ctrl && shift && e.Key == Key.Z)) { if (_undo.Redo(_store)) { Save(); RefreshAll(); } e.Handled = true; return; }
         if (ctrl && e.Key == Key.A) { foreach (var i in _store.Active.Items) _selected.Add(i.Id); RefreshGrid(); RefreshStatus(); e.Handled = true; return; }
 
         if (e.Key == Key.Escape)
         {
-            if (searching) { _search.Text = ""; RefreshResults(); }
+            if (searching) { _search.Text = ""; RefreshResults(); Focus(); }
             else Hide();
             e.Handled = true;
             return;
@@ -1647,7 +2039,8 @@ public sealed class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (!ctrl && !shift && e.Key >= Key.A && e.Key <= Key.Z)
+        // A bare letter launches too (see OnTextInput); Alt+letter is the second way in.
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) && !ctrl && e.Key >= Key.A && e.Key <= Key.Z)
         {
             var letter = e.Key.ToString();
             var item = _store.Active.Items.FirstOrDefault(i => string.Equals(i.ShortcutKey, letter, StringComparison.OrdinalIgnoreCase));
@@ -1667,7 +2060,7 @@ public sealed class MainWindow : Window
     {
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            StepScale(e.Delta.Y > 0 ? 0.1 : -0.1);
+            StepScale(Math.Clamp(e.Delta.Y, -3, 3) * 0.02);
             e.Handled = true;
             return;
         }
@@ -1690,6 +2083,75 @@ public sealed class MainWindow : Window
         base.OnPointerWheelChanged(e);
     }
 
+    protected override void OnTextInput(TextInputEventArgs e)
+    {
+        base.OnTextInput(e);
+        if (e.Handled || string.IsNullOrEmpty(e.Text) || _search.IsFocused) return;
+        if (char.IsControl(e.Text[0])) return;
+        // A letter on the grid launches the item that carries it, the way CLaunch does.
+        var typed = e.Text.Trim();
+        if (typed.Length == 1 && char.IsLetter(typed[0]))
+        {
+            var hit = _store.Active.Items.FirstOrDefault(i =>
+                !string.IsNullOrEmpty(i.ShortcutKey) &&
+                string.Equals(i.ShortcutKey, typed, StringComparison.OrdinalIgnoreCase));
+            if (hit is not null) { Launch(hit); e.Handled = true; return; }
+        }
+        // nothing carries that letter: start a search with it instead of doing nothing
+        _search.Focus();
+        _search.Text = (_search.Text ?? "") + e.Text;
+        _search.CaretIndex = _search.Text.Length;
+        RefreshResults();
+        e.Handled = true;
+    }
+
+    // keys while the search box has focus: Enter launches, Esc clears and hands the grid back
+    private void OnSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            if (_hits.Count > 0)
+            {
+                var idx = Math.Clamp(_resultIndex < 0 ? 0 : _resultIndex, 0, _hits.Count - 1);
+                Launch(_hits[idx].Item);
+            }
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape)
+        {
+            _search.Text = "";
+            RefreshResults();
+            Focus();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Down && _hits.Count > 0) { _resultIndex = Math.Min(_hits.Count - 1, _resultIndex + 1); HighlightResult(); e.Handled = true; return; }
+        if (e.Key == Key.Up && _hits.Count > 0) { _resultIndex = Math.Max(0, _resultIndex - 1); HighlightResult(); e.Handled = true; return; }
+    }
+
+    private void MoveSelection(int dx, int dy)
+    {
+        var page = _store.Active;
+        if (page.Items.Count == 0) return;
+        var cols = Math.Max(1, _store.Settings.Columns);
+        var current = page.Items.FindIndex(i => _selected.Contains(i.Id));
+        if (current < 0) current = 0;
+        var next = Math.Clamp(current + dx + dy * cols, 0, page.Items.Count - 1);
+        _selected.Clear();
+        _selected.Add(page.Items[next].Id);
+        _anchorId = page.Items[next].Id;
+        RefreshGrid();
+        RefreshStatus();
+    }
+
+    private void LaunchSelected()
+    {
+        var page = _store.Active;
+        var item = page.Items.FirstOrDefault(i => _selected.Contains(i.Id)) ?? page.Items.FirstOrDefault();
+        if (item is not null && !item.IsEmpty) Launch(item);
+    }
+
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
@@ -1697,7 +2159,9 @@ public sealed class MainWindow : Window
         var ms = Math.Clamp(_store.Settings.AutoHideMs, 100, 5000);
         DispatcherTimer.RunOnce(() =>
         {
-            if (!_pinned && !IsPointerOver && !_search.IsFocused) Hide();
+            // never hide while the pointer is still inside the window, pinned or not
+            if (_pinned || IsPointerOver || _search.IsFocused) return;
+            Hide();
         }, TimeSpan.FromMilliseconds(ms));
     }
 
@@ -1710,25 +2174,23 @@ public sealed class MainWindow : Window
             DragDrop.SetAllowDrop(this, true);
             AddHandler(DragDrop.DragOverEvent, (_, args) =>
             {
+                if (args.Handled) return;
+                var paths = DropPaths(args);
+                if (paths.Count == 0) return;
+                var slot = SlotAt(args.GetPosition(_canvas));
+                if (slot != _dropIndex) ShowDropPreview(slot, paths.Count);
+                else MoveGhost(args.GetPosition(_canvas));
                 args.DragEffects = DragDropEffects.Copy;
-                _caption.Text = L("drop.hint");
+                args.Handled = true;
             });
+            AddHandler(DragDrop.DragLeaveEvent, (_, _) => HideDropPreview());
             AddHandler(DragDrop.DropEvent, (_, args) =>
             {
-                var files = args.Data.GetFiles();
-                if (files is null) return;
-                var paths = files.Select(f => f.Path.LocalPath).ToList();
-                _undo.Push("register", _store);
-                var added = ItemOps.RegisterPaths(_store, _store.Active.Id, paths);
-                if (added.Count > 0)
-                {
-                    _selected.Clear();
-                    foreach (var a in added) _selected.Add(a.Id);
-                    Save();
-                    RefreshGrid();
-                    RefreshStatus();
-                }
-                _caption.Text = "";
+                if (args.Handled) return;
+                var paths = DropPaths(args);
+                if (paths.Count == 0) return;
+                DropPathsAt(SlotAt(args.GetPosition(_canvas)), paths);
+                args.Handled = true;
             });
         }
     }
@@ -1774,6 +2236,22 @@ public sealed class MainWindow : Window
             ShowGhost(state.GhostCount);
             MoveGhost(new Point(m.Pad + m.Cell * 3.4, m.Pad + m.Cell * 1.9));
         }
-        if (!string.IsNullOrEmpty(state.Caption)) _caption.Text = state.Caption;
+        if (!string.IsNullOrEmpty(state.Caption))
+        {
+            _caption.Text = state.Caption;
+            if (_captionChip is not null) _captionChip.IsVisible = true;
+        }
+        if (state.Pinned)
+        {
+            _pinned = true;
+            _store.Settings.Pinned = true;
+            Topmost = true;
+            RefreshChromeText();
+        }
+        if (state.ShowGrips)
+        {
+            _showGrips = true;
+            RefreshChromeText();
+        }
     }
 }
