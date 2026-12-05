@@ -17,6 +17,7 @@ A Windows launcher with CLaunch's feature set, plus the three things he asked fo
 - **Search everywhere**: the box searches every page and every folder, not only the page in front, and each result says which page it is on.
 - **Undo**: Ctrl+Z undoes a delete, a move or a rename exactly, and Ctrl+Y or Ctrl+Shift+Z redoes it.
 - **Reorder**: items are dragged to a new cell inside a page or a folder, or onto another page's tab, with several selected items moving together.
+- **Arabic counts in their bands**: every count in the interface comes from one function that knows the five bands - one item, two items, 3 to 10, 11 to 99 with the accusative, and 100 and up - so the footer, the selection count and the drop captions read correctly at any number, not only up to ten.
 - **Window place remembered per monitor**: the window reopens where it was left on the monitor it was left on, and is pulled back inside the visible work area if that screen is gone or smaller now.
 
 **What changed in 1.0.3**

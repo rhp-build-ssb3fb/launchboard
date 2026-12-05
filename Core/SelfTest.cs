@@ -289,6 +289,34 @@ public static class SelfTest
             return (missing.Count == 0, $"{I18n.Keys.Count()} keys, missing {missing.Count}");
         });
 
+        Check("arabic.count.bands", () =>
+        {
+            static string Bare(string s) => new(s.Where(c => c < '\u064B' || c > '\u0652').ToArray());
+            var expected = new (string Key, int N, string Text)[]
+            {
+                ("items.count", 0, "لا عناصر"),
+                ("items.count", 1, "عنصر واحد"),
+                ("items.count", 2, "عنصران"),
+                ("items.count", 3, "3 عناصر"),
+                ("items.count", 10, "10 عناصر"),
+                ("items.count", 11, "11 عنصرا"),
+                ("items.count", 99, "99 عنصرا"),
+                ("items.count", 100, "100 عنصر"),
+                ("items.count", 101, "101 عنصر"),
+                ("selected", 2, "محددان"),
+                ("selected", 3, "3 محددين"),
+                ("selected", 11, "11 محددا"),
+                ("selected", 100, "100 محدد"),
+            };
+            var wrong = expected.Where(e => Bare(I18n.Count("ar", e.Key, e.N)) != e.Text).ToList();
+            var accusative = I18n.Count("ar", "items.count", 11).Contains('\u064B') && I18n.Count("ar", "selected", 12).Contains('\u064B');
+            var bands = string.Join("/", new[] { 0, 1, 2, 7, 11, 100 }.Select(I18n.CountBand));
+            var detail = wrong.Count == 0
+                ? $"{expected.Length} counts, bands {bands}, tanween on 11-99"
+                : string.Join(" | ", wrong.Select(e => $"{e.N} {e.Key} -> {I18n.Count("ar", e.Key, e.N)}"));
+            return (wrong.Count == 0 && accusative, detail);
+        });
+
         Check("drop.add", () =>
         {
             var dir = Path.Combine(Path.GetTempPath(), "lb-drop-add");

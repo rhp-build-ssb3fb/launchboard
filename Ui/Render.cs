@@ -219,6 +219,28 @@ public static class Render
             Caption: "\u0645\u062C\u0644\u062F \u0628\u0644\u0648\u0646\u0647 \u0648\u062E\u0637\u0647"));
         Shot(folderWin, "folder-window-ar.png");
 
+        // Counts across the Arabic bands: 100 items and 11 selected puts the 100-and-up singular next to the
+        // 11-99 accusative in one footer, and the two-item window shows the dual with no numeral.
+        var countsStore = Store.CreateDefault();
+        var countsPage = countsStore.Pages[0];
+        while (countsPage.Items.Count < 100)
+        {
+            var n = countsPage.Items.Count + 1;
+            countsPage.Items.Add(new LauncherItem { Name = "\u0645\u0644\u0641 " + n, Kind = ItemKind.Doc, Target = @"C:\Work\" + n + ".txt" });
+        }
+        var countsWin = new MainWindow(countsStore, dataPath);
+        countsWin.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0,
+            Selected: Enumerable.Range(0, 11).ToArray()));
+        Shot(countsWin, "counts-100-ar.png");
+
+        var twoStore = Store.CreateDefault();
+        var twoPage = twoStore.Pages[0];
+        while (twoPage.Items.Count > 2) twoPage.Items.RemoveAt(twoPage.Items.Count - 1);
+        var twoWin = new MainWindow(twoStore, dataPath);
+        twoWin.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0,
+            Selected: new[] { 0, 1 }));
+        Shot(twoWin, "counts-two-ar.png");
+
         try
         {
             var exported = Store.CreateDefault();

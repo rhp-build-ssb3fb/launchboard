@@ -158,32 +158,38 @@ public static class I18n
         return lang == "ar" ? v.Ar : v.En;
     }
 
-    /// <summary>Arabic counts need their own forms: zero, one, two, 3-10 and 11 and up.</summary>
+    /// <summary>
+    /// Arabic counts run in five bands, and every count in the interface comes through Count so a page with
+    /// 8 items and a page with 12 both read correctly without anyone remembering the rule.
+    /// Forms per key, in band order: zero, one, two, 3-10 plural, 11-99 singular accusative, 100 and up singular.
+    /// </summary>
     private static readonly Dictionary<string, string[]> ArCounts = new()
     {
-        ["items.count"] = new[] { "لا عناصر", "عنصر واحد", "عنصران", "{0} عناصر", "{0} عنصرًا" },
-        ["selected"] = new[] { "لا شيء محدد", "محدد واحد", "محددان", "{0} محددين", "{0} محددًا" },
-        ["drop.added"] = new[] { "لم تُضف عناصر", "أُضيف عنصر واحد", "أُضيف عنصران", "أُضيفت {0} عناصر", "أُضيف {0} عنصرًا" },
-        ["drop.moved"] = new[] { "لم يُنقل شيء", "نُقل عنصر واحد", "نُقل عنصران", "نُقلت {0} عناصر", "نُقل {0} عنصرًا" },
-        ["drop.copied"] = new[] { "لم يُنسخ شيء", "نُسخ عنصر واحد", "نُسخ عنصران", "نُسخت {0} عناصر", "نُسخ {0} عنصرًا" },
+        ["items.count"] = new[] { "لا عناصر", "عنصر واحد", "عنصران", "{0} عناصر", "{0} عنصرًا", "{0} عنصر" },
+        ["selected"] = new[] { "لا شيء محدد", "محدد واحد", "محددان", "{0} محددين", "{0} محددًا", "{0} محدد" },
+        ["drop.added"] = new[] { "لم تُضف عناصر", "أُضيف عنصر واحد", "أُضيف عنصران", "أُضيفت {0} عناصر", "أُضيف {0} عنصرًا", "أُضيف {0} عنصر" },
+        ["drop.moved"] = new[] { "لم يُنقل شيء", "نُقل عنصر واحد", "نُقل عنصران", "نُقلت {0} عناصر", "نُقل {0} عنصرًا", "نُقل {0} عنصر" },
+        ["drop.copied"] = new[] { "لم يُنسخ شيء", "نُسخ عنصر واحد", "نُسخ عنصران", "نُسخت {0} عناصر", "نُسخ {0} عنصرًا", "نُسخ {0} عنصر" },
     };
 
     private static readonly Dictionary<string, string[]> EnCounts = new()
     {
-        ["items.count"] = new[] { "no items", "1 item", "2 items", "{0} items", "{0} items" },
-        ["selected"] = new[] { "nothing selected", "1 selected", "2 selected", "{0} selected", "{0} selected" },
-        ["drop.added"] = new[] { "nothing added", "1 item added", "2 items added", "{0} items added", "{0} items added" },
-        ["drop.moved"] = new[] { "nothing moved", "1 item moved", "2 items moved", "{0} items moved", "{0} items moved" },
-        ["drop.copied"] = new[] { "nothing copied", "1 item copied", "2 items copied", "{0} items copied", "{0} items copied" },
+        ["items.count"] = new[] { "no items", "1 item", "2 items", "{0} items", "{0} items", "{0} items" },
+        ["selected"] = new[] { "nothing selected", "1 selected", "2 selected", "{0} selected", "{0} selected", "{0} selected" },
+        ["drop.added"] = new[] { "nothing added", "1 item added", "2 items added", "{0} items added", "{0} items added", "{0} items added" },
+        ["drop.moved"] = new[] { "nothing moved", "1 item moved", "2 items moved", "{0} items moved", "{0} items moved", "{0} items moved" },
+        ["drop.copied"] = new[] { "nothing copied", "1 item copied", "2 items copied", "{0} items copied", "{0} items copied", "{0} items copied" },
     };
+
+    /// <summary>Which band a count falls in: 0 zero, 1 one, 2 two, 3-10 plural, 11-99 singular accusative, 100 and up singular.</summary>
+    public static int CountBand(int n) => n <= 0 ? 0 : n == 1 ? 1 : n == 2 ? 2 : n <= 10 ? 3 : n <= 99 ? 4 : 5;
 
     public static string Count(string lang, string key, int n)
     {
         var table = lang == "ar" ? ArCounts : EnCounts;
         if (!table.TryGetValue(key, out var forms)) return T(lang, key);
-        var m = n % 100;
-        var i = n == 0 ? 0 : m == 1 ? 1 : m == 2 ? 2 : (m >= 3 && m <= 10) ? 3 : 4;
-        return forms[i].Contains("{0}") ? string.Format(forms[i], n) : forms[i];
+        var form = forms[System.Math.Clamp(CountBand(n), 0, forms.Length - 1)];
+        return form.Contains("{0}") ? string.Format(form, n) : form;
     }
 
     public static bool IsRtl(string lang) => lang == "ar";
