@@ -47,7 +47,6 @@ public sealed class MainWindow : Window
     private readonly TextBlock _caption = new();
     private readonly Border _searchShell;
     private readonly TextBlock _titleText = new();
-    private Border _mark = new();
 
     private readonly List<(Border Tile, LauncherItem Item, int Index)> _tiles = new();
     private readonly HashSet<string> _selected = new();
@@ -144,15 +143,6 @@ public sealed class MainWindow : Window
             BorderThickness = new Thickness(0, 0, 0, 1)
         };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
-        _mark = new Border
-        {
-            Width = 18 * _scale, Height = 18 * _scale,
-            CornerRadius = new CornerRadius(5 * _scale),
-            Background = _p.B(_p.Accent),
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 8, 0)
-        };
-        var mark = _mark;
         _titleText.Text = L("app.name");
         _titleText.Foreground = _p.TextBrush;
         _titleText.FontFamily = Ui.Font;
@@ -161,7 +151,6 @@ public sealed class MainWindow : Window
         _titleText.VerticalAlignment = VerticalAlignment.Center;
         var title = _titleText;
         var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        left.Children.Add(mark);
         left.Children.Add(title);
 
         _caption.FontSize = 11.5 * _scale;
@@ -172,9 +161,9 @@ public sealed class MainWindow : Window
         _caption.TextTrimming = TextTrimming.CharacterEllipsis;
 
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        right.Children.Add(IconButton(Glyphs.Pin, "pin", () => { _pinned = !_pinned; RefreshStatus(); }));
-        right.Children.Add(IconButton(Glyphs.Gear, "settings", OpenSettings));
-        right.Children.Add(IconButton(Glyphs.Close, "close", Hide));
+        right.Children.Add(IconButton(Glyphs.Pin, L("pin"), () => { _pinned = !_pinned; RefreshStatus(); }));
+        right.Children.Add(IconButton(Glyphs.Gear, L("settings"), OpenSettings));
+        right.Children.Add(IconButton(Glyphs.Close, L("close"), Hide));
 
         Grid.SetColumn(left, 0);
         Grid.SetColumn(_caption, 1);
@@ -194,12 +183,12 @@ public sealed class MainWindow : Window
     {
         var b = new Button
         {
-            Content = Glyphs.Make(glyph, _p.DimBrush, 13 * _scale, 1.6),
+            Content = Glyphs.Make(glyph, _p.DimBrush, 15 * _scale, 1.5),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(6),
             CornerRadius = new CornerRadius(6),
-            Width = 26 * _scale, Height = 24 * _scale
+            Width = 28 * _scale, Height = 26 * _scale
         };
         ToolTip.SetTip(b, tip);
         b.Click += (_, _) => onClick();
@@ -315,7 +304,6 @@ public sealed class MainWindow : Window
 
         _titleText.Text = L("app.name");
         _titleText.Foreground = _p.TextBrush;
-        _mark.Background = _p.B(_p.Accent);
         _caption.Foreground = _p.DimBrush;
         _titleBar.Background = _p.B(_p.Surface);
         _titleBar.BorderBrush = _p.B(_p.Line);
@@ -409,22 +397,6 @@ public sealed class MainWindow : Window
         var m = LayoutEngine.Metrics(_scale);
         var rows = Math.Max(1, _store.Settings.Rows);
         var cols = Math.Max(1, _store.Settings.Columns);
-
-        for (var i = 0; i < rows * cols; i++)
-        {
-            var (row, col) = LayoutEngine.Cell(i, cols);
-            var slot = new Border
-            {
-                Width = m.Button, Height = m.Button,
-                CornerRadius = new CornerRadius(m.Radius),
-                Background = _p.B(Color.Parse(_store.Settings.Theme == "light" ? "#FAFBFD" : "#12171E")),
-                BorderBrush = _p.B(Color.Parse(_store.Settings.Theme == "light" ? "#E4EAF2" : "#1C242F")),
-                BorderThickness = new Thickness(1)
-            };
-            Canvas.SetLeft(slot, m.Pad + col * m.Cell);
-            Canvas.SetTop(slot, m.Pad + row * m.Cell);
-            _canvas.Children.Add(slot);
-        }
 
         for (var i = 0; i < page.Items.Count; i++)
         {
@@ -879,8 +851,9 @@ public sealed class MainWindow : Window
     {
         var page = _store.Active;
         var sel = _selected.Count;
-        var left = $"{page.Name} \u2022 {page.Items.Count} {L("items.count")}";
-        if (sel > 0) left += $" \u2022 {sel} {L("selected")}";
+        var lang = _store.Settings.Language;
+        var left = $"{page.Name} \u2022 {I18n.Count(lang, "items.count", page.Items.Count)}";
+        if (sel > 0) left += $" \u2022 {I18n.Count(lang, "selected", sel)}";
         _statusLeft.Text = left;
         _statusLeft.FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 

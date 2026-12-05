@@ -62,9 +62,9 @@ public static class Glyphs
     public const string Doc = "M6,2 H14 L19,7 V22 H6 Z M14,2 V7 H19";
     public const string Menu = "M3,5 H21 M3,12 H21 M3,19 H21";
     public const string Search = "M11,4 A7,7 0 1 0 11,18 A7,7 0 1 0 11,4 M16,16 L21,21";
-    public const string Gear = "M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M12,2 V4 M12,20 V22 M2,12 H4 M20,12 H22 M5,5 L6.5,6.5 M17.5,17.5 L19,19 M19,5 L17.5,6.5 M6.5,17.5 L5,19";
+    public const string Gear = "M3,7 H21 M3,16 H21 M9,4.4 A2.6,2.6 0 1 0 9,9.6 A2.6,2.6 0 1 0 9,4.4 M15,13.4 A2.6,2.6 0 1 0 15,18.6 A2.6,2.6 0 1 0 15,13.4";
     public const string Close = "M5,5 L19,19 M19,5 L5,19";
-    public const string Pin = "M12,3 V13 M8,13 H16 L14,20 H10 Z";
+    public const string Pin = "M12,3.6 L7.4,8.2 M12,3.6 L16.6,8.2 M12,3.6 V15.4 M5,19.4 H19";
     public const string Undo = "M8,5 L4,9 L8,13 M4,9 H14 A5,5 0 0 1 14,19 H9";
     public const string Redo = "M16,5 L20,9 L16,13 M20,9 H10 A5,5 0 0 0 10,19 H15";
     public const string Plus = "M12,5 V19 M5,12 H19";

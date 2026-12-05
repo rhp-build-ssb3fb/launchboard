@@ -37,7 +37,7 @@ public static class I18n
         ["settings.language"] = ("اللغة", "Language"),
         ["settings.theme"] = ("المظهر", "Theme"),
         ["settings.hotkey"] = ("اختصار الإظهار", "Show hotkey"),
-        ["settings.autohide"] = ("الإخفاء بعد خروج المؤشر (ملي ثانية)", "Hide after the cursor leaves (ms)"),
+        ["settings.autohide"] = ("الإخفاء بعد خروج المؤشر، بالمللي ثانية", "Hide after the cursor leaves, in milliseconds"),
         ["settings.corner"] = ("الإظهار عند زاوية الشاشة", "Show at the screen corner"),
         ["settings.desktop"] = ("الإظهار بدبل كليك على سطح المكتب", "Show on desktop double-click"),
         ["settings.startup"] = ("التشغيل مع ويندوز", "Start with Windows"),
@@ -64,6 +64,7 @@ public static class I18n
         ["save"] = ("حفظ", "Save"),
         ["cancel"] = ("إلغاء", "Cancel"),
         ["close"] = ("إغلاق", "Close"),
+        ["pin"] = ("تثبيت فوق النوافذ", "Keep on top"),
         ["empty.page"] = ("الصفحة فاضية. اسحب ملفات هنا أو اضغط إضافة عنصر.", "Empty page. Drop files here or use Add item."),
         ["drop.hint"] = ("أفلت الملفات لإضافتها", "Drop files to add them"),
         ["clipboard.copied"] = ("تم النسخ", "Copied"),
@@ -75,6 +76,28 @@ public static class I18n
     {
         if (!Map.TryGetValue(key, out var v)) return key;
         return lang == "ar" ? v.Ar : v.En;
+    }
+
+    /// <summary>Arabic counts need their own forms: zero, one, two, 3-10 and 11 and up.</summary>
+    private static readonly Dictionary<string, string[]> ArCounts = new()
+    {
+        ["items.count"] = new[] { "لا عناصر", "عنصر واحد", "عنصران", "{0} عناصر", "{0} عنصرًا" },
+        ["selected"] = new[] { "لا شيء محدد", "محدد واحد", "محددان", "{0} محددين", "{0} محددًا" },
+    };
+
+    private static readonly Dictionary<string, string[]> EnCounts = new()
+    {
+        ["items.count"] = new[] { "no items", "1 item", "2 items", "{0} items", "{0} items" },
+        ["selected"] = new[] { "nothing selected", "1 selected", "2 selected", "{0} selected", "{0} selected" },
+    };
+
+    public static string Count(string lang, string key, int n)
+    {
+        var table = lang == "ar" ? ArCounts : EnCounts;
+        if (!table.TryGetValue(key, out var forms)) return T(lang, key);
+        var m = n % 100;
+        var i = n == 0 ? 0 : m == 1 ? 1 : m == 2 ? 2 : (m >= 3 && m <= 10) ? 3 : 4;
+        return forms[i].Contains("{0}") ? string.Format(forms[i], n) : forms[i];
     }
 
     public static bool IsRtl(string lang) => lang == "ar";

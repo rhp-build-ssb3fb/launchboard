@@ -145,6 +145,7 @@ public sealed class ItemDialogWindow : Window
         _admin.Content = I18n.T(lang, "field.admin");
         _admin.Foreground = _p.DimBrush;
         _admin.FontSize = 12;
+        _admin.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
 
         var save = new Button
         {
@@ -287,6 +288,7 @@ public sealed class SettingsWindow : Window
         {
             cb.Foreground = _p.DimBrush;
             cb.FontSize = 12;
+            cb.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         }
         _corner.IsChecked = store.Settings.CornerTrigger;
         _desktop.IsChecked = store.Settings.DesktopDoubleClick;
