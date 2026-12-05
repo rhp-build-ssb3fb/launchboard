@@ -672,8 +672,11 @@ public sealed class MainWindow : Window
             _canvas.Children.Add(tile);
         }
 
+        // The canvas spans every row the page needs, not just the base row count, so the surface the grid
+        // draws on, hit-tests and takes a drop on covers items past the first screen.
+        var usedRows = LayoutEngine.RowsFor(page.Items.Count, cols, rows);
         _canvas.Width = LayoutEngine.ContentWidth(cols, m);
-        _canvas.Height = LayoutEngine.ContentHeight(rows, m);
+        _canvas.Height = LayoutEngine.ContentHeight(usedRows, m);
     }
 
     private Border BuildTile(LauncherItem item, int index, Metrics m)
