@@ -28,7 +28,9 @@ public sealed record RenderState(
     string Caption = "",
     ItemSize Size = ItemSize.Medium,
     bool Pinned = false,
-    bool ShowGrips = false);
+    bool ShowGrips = false,
+    double WindowWidth = 0,
+    double WindowHeight = 0);
 
 public sealed class MainWindow : Window
 {
@@ -46,6 +48,8 @@ public sealed class MainWindow : Window
     private readonly ScrollViewer _resultsScroll;
     private readonly Grid _content = new();
     private readonly StackPanel _statusLeft = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+    private double _renderFixedWidth;
+    private double _renderFixedHeight;
     private Border _footerBar = new();
     private readonly TextBlock _statusRight = new();
     private readonly StackPanel _footerRight = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -1266,6 +1270,16 @@ public sealed class MainWindow : Window
         _content.Width = width;
         _content.Height = LayoutEngine.ContentHeight(rows, m);
 
+        if (_renderFixedHeight > 0)
+        {
+            // render only: keep the window at the size the picture needs and let the grid scroll inside it
+            var chrome = (34 + 44 + 42 + 34 + 4) * _scale;
+            if (_contentScroll is not null) _contentScroll.MaxHeight = Math.Max(160, _renderFixedHeight - chrome);
+            Width = _renderFixedWidth;
+            Height = _renderFixedHeight;
+            return;
+        }
+
         var cap = 940.0;
         try
         {
@@ -2219,6 +2233,11 @@ public sealed class MainWindow : Window
         _store.Settings.Theme = state.Theme;
         _store.ActivePage = Math.Clamp(state.PageIndex, 0, _store.Pages.Count - 1);
         _store.Active.Size = state.Size;
+        if (state.WindowWidth > 0 && state.WindowHeight > 0)
+        {
+            _renderFixedWidth = state.WindowWidth;
+            _renderFixedHeight = state.WindowHeight;
+        }
         _selected.Clear();
         if (state.Selected is not null)
         {

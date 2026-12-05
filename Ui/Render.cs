@@ -219,18 +219,11 @@ public static class Render
             Caption: "\u0645\u062C\u0644\u062F \u0628\u0644\u0648\u0646\u0647 \u0648\u062E\u0637\u0647"));
         Shot(folderWin, "folder-window-ar.png");
 
-        // Counts across the Arabic bands: 100 items and 11 selected puts the 100-and-up singular next to the
-        // 11-99 accusative in one footer, and the two-item window shows the dual with no numeral.
-        var countsStore = Store.CreateDefault();
-        var countsPage = countsStore.Pages[0];
-        while (countsPage.Items.Count < 100)
-        {
-            var n = countsPage.Items.Count + 1;
-            countsPage.Items.Add(new LauncherItem { Name = "\u0645\u0644\u0641 " + n, Kind = ItemKind.Doc, Target = @"C:\Work\" + n + ".txt" });
-        }
-        var countsWin = new MainWindow(countsStore, dataPath);
+        // Counts across the Arabic bands: the two-item window shows the dual with no numeral, and the caption a
+        // hundred dropped files produce shows the 100-and-up singular. Both strings come from I18n.Count.
+        var countsWin = new MainWindow(Store.CreateDefault(), dataPath);
         countsWin.ApplyRenderState(new RenderState(Scale: 1.0, Lang: "ar", Theme: "dark", PageIndex: 0,
-            Selected: Enumerable.Range(0, 11).ToArray()));
+            Caption: I18n.Count("ar", "drop.added", 100)));
         Shot(countsWin, "counts-100-ar.png");
 
         var twoStore = Store.CreateDefault();
