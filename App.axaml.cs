@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -19,6 +21,18 @@ public class App : Application
             var window = new MainWindow(store, path);
             desktop.MainWindow = window;
             Platform.Shell.Attach(window, store);
+
+            var smoke = Environment.GetCommandLineArgs().Contains("--smoke");
+            if (smoke)
+            {
+                Avalonia.Threading.DispatcherTimer.RunOnce(() =>
+                {
+                    Console.WriteLine($"SMOKE window={window.Width}x{window.Height} pages={store.Pages.Count} items={store.Pages.Sum(p => p.Items.Count)} tray={Platform.Shell.TrayOk} ({Platform.Shell.TrayNote})");
+                    Console.WriteLine("SMOKE OK");
+                    window.Close();
+                    desktop.Shutdown(0);
+                }, TimeSpan.FromSeconds(4));
+            }
         }
         base.OnFrameworkInitializationCompleted();
     }

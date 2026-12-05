@@ -466,6 +466,18 @@ public sealed class MainWindow : Window
             Child = Glyphs.Make(Glyphs.For(item.Kind), new SolidColorBrush(accent), m.Icon, Math.Max(1.4, 1.9 * _scale))
         };
 
+        var realIcon = Platform.IconCache.Get(item.Target);
+        if (realIcon is not null)
+        {
+            iconBox.Child = new Image
+            {
+                Source = realIcon,
+                Width = m.Button * 0.40,
+                Height = m.Button * 0.40,
+                Stretch = Stretch.Uniform
+            };
+        }
+
         var name = new TextBlock
         {
             Text = item.Name,

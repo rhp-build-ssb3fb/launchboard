@@ -27,12 +27,25 @@ public static class Shell
     private static DateTime _lastLeftDown = DateTime.MinValue;
     private static DateTime _cornerSince = DateTime.MinValue;
 
+    public static bool TrayOk { get; private set; }
+    public static string TrayNote { get; private set; } = "not attempted";
+
     public static void Attach(MainWindow window, Store store)
     {
         _window = window;
         _store = store;
-        try { SetupTray(window); }
-        catch (Exception ex) { Console.WriteLine("tray unavailable: " + ex.Message); }
+        try
+        {
+            SetupTray(window);
+            TrayOk = true;
+            TrayNote = "tray icon created";
+        }
+        catch (Exception ex)
+        {
+            TrayOk = false;
+            TrayNote = "tray unavailable: " + ex.Message;
+            Console.WriteLine(TrayNote);
+        }
 
         if (!OperatingSystem.IsWindows()) return;
         _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(70), DispatcherPriority.Background, (_, _) => Tick());

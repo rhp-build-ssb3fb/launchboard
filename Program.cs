@@ -30,6 +30,13 @@ public static class Program
             return 0;
         }
 
+        if (args.Length > 0 && args[0] == "--smoke")
+        {
+            try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            return 0;
+        }
+
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
     }
