@@ -1,6 +1,10 @@
-## LaunchBoard 1.0.2
+## LaunchBoard 1.0.3
 
 A Windows launcher with CLaunch's feature set, plus the three things he asked for.
+
+**What changed in 1.0.3**
+- **Folder icons come from Windows**: a folder button now draws the folder icon the shell itself draws, at the size the tile needs, so it carries the same colour and shape as the folder in Explorer instead of the flat orange glyph we painted. It is taken from the shell's largest image list and cached per size, so the grid does not pay for it on every paint. The drawn folder stays as the fallback when the shell gives nothing.
+- **Arabic layout and checkbox rows**, from the 1.0.2 fix pass: every screen flows right to left, tiles included, and a checkbox row puts its box against the right edge beside the label, tinted with the theme accent.
 
 **What changed in 1.0.2**
 - **Arabic layout**: every screen flows right to left, tiles included, so the first item sits at the right edge and each row fills from there. Checkbox rows put the box against the right edge beside its label, tinted with the theme accent instead of the system blue.
@@ -20,7 +24,7 @@ A Windows launcher with CLaunch's feature set, plus the three things he asked fo
 Pages with tabs and wheel switching, submenus, folder/URL/program/file items, per-item shortcut letter, drag-and-drop registration, tooltips, two view modes, pinned window, hide when the cursor leaves, backup and restore, portable relative paths, Arabic and English UI, dark and light themes.
 
 **Install**
-Download `LaunchBoard-1.0.2-win-x64.exe` and run it. Nothing else to install: the .NET runtime is inside the file. Settings live in `%APPDATA%\LaunchBoard\launchboard.json`, with dated backups in `backups\`.
+Download `LaunchBoard-1.0.3-win-x64.exe` and run it. Nothing else to install: the .NET runtime is inside the file. Settings live in `%APPDATA%\LaunchBoard\launchboard.json`, with dated backups in `backups\`.
 
 **Screens** are attached to this release, rendered by the app itself in the build.
 

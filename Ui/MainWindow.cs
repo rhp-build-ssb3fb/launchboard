@@ -518,7 +518,24 @@ public sealed class MainWindow : Window
         };
 
         var iconPath = string.IsNullOrWhiteSpace(item.IconPath) ? item.Target : item.IconPath;
-        var realIcon = item.IsSpecial || item.IsEmpty ? null : Platform.IconCache.Get(PathTools.Resolve(iconPath));
+        var iconPx = (int)Math.Round(m.Button * 0.40);
+        Avalonia.Media.Imaging.Bitmap? realIcon = null;
+        if (!item.IsEmpty)
+        {
+            var resolved = PathTools.Resolve(iconPath);
+            if (item.Kind == ItemKind.Folder)
+            {
+                realIcon = Platform.IconCache.GetFolder(resolved, iconPx);
+            }
+            else if (item.IsSpecial)
+            {
+                if (System.IO.Directory.Exists(resolved)) realIcon = Platform.IconCache.GetFolder(resolved, iconPx);
+            }
+            else
+            {
+                realIcon = Platform.IconCache.Get(resolved);
+            }
+        }
         if (realIcon is not null)
         {
             iconBox.Child = new Image

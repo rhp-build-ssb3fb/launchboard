@@ -289,6 +289,16 @@ public static class SelfTest
             return (missing.Count == 0, $"{I18n.Keys.Count()} keys, missing {missing.Count}");
         });
 
+        Check("icon.folder", () =>
+        {
+            var dir = Path.Combine(Path.GetTempPath(), "launchboard-icon-check");
+            Directory.CreateDirectory(dir);
+            var icon = LaunchBoard.Platform.IconCache.GetFolder(dir, 48);
+            if (!OperatingSystem.IsWindows()) return (icon is null, "not Windows, the drawn glyph is used");
+            return (icon is not null && icon.PixelSize.Width >= 32,
+                icon is null ? "the shell gave nothing" : $"{icon.PixelSize.Width}x{icon.PixelSize.Height} from the shell");
+        });
+
         Check("i18n.direction", () =>
         {
             return (I18n.IsRtl("ar") && !I18n.IsRtl("en"), "ar -> rtl, en -> ltr");
