@@ -201,19 +201,19 @@ public sealed class MainWindow : Window
         _addTabButton.PointerPressed += (_, _) => AddPage();
         ToolTip.SetTip(_addTabButton, L("page.add"));
         _tabWrap = new Border { IsVisible = false, MaxHeight = 80 * _scale };
-        var tabHost = new Grid
+        _tabHost = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"),
             FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
         };
-        tabHost.Children.Add(_tabWrap);
-        tabHost.Children.Add(_tabScroll);
+        _tabHost.Children.Add(_tabWrap);
+        _tabHost.Children.Add(_tabScroll);
         Grid.SetColumn(_addTabButton, 1);
-        tabHost.Children.Add(_addTabButton);
+        _tabHost.Children.Add(_addTabButton);
         var tabShell = new Border
         {
             Padding = new Thickness(10, 2, 10, 6),
-            Child = tabHost,
+            Child = _tabHost,
             IsVisible = _folderOwner is null
         };
         Grid.SetRow(tabShell, 1);
@@ -302,6 +302,7 @@ public sealed class MainWindow : Window
 
     private Border? _root;
     private Border? _captionChip;
+    private Grid? _tabHost;
     private ImageBrush? _backdrop;
 
     private Border BuildTitleBar()
@@ -551,6 +552,7 @@ public sealed class MainWindow : Window
         var dir = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         if (_titleGrid is not null) _titleGrid.FlowDirection = dir;
         if (_footerGrid is not null) _footerGrid.FlowDirection = dir;
+        if (_tabHost is not null) _tabHost.FlowDirection = dir;
         var lead = new Thickness(14, 0, 0, 0);
         var trail = new Thickness(0, 0, 14, 0);
         _caption.Margin = Rtl ? trail : lead;

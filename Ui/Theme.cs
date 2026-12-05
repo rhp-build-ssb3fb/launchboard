@@ -173,7 +173,7 @@ public static class Ui
     public static readonly FontFamily Font = FontFamily.Parse("Segoe UI, Noto Sans Arabic, Inter, sans-serif");
 
     public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal,
-        bool rtl = false, TextAlignment align = TextAlignment.Left)
+        bool rtl = false, TextAlignment? align = null)
     {
         return new TextBlock
         {
@@ -185,7 +185,7 @@ public static class Ui
             TextWrapping = TextWrapping.NoWrap,
             TextTrimming = TextTrimming.CharacterEllipsis,
             FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
-            TextAlignment = align,
+            TextAlignment = align ?? (rtl ? TextAlignment.Right : TextAlignment.Left),
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
         };
     }

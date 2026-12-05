@@ -157,6 +157,7 @@ public sealed class ItemDialogWindow : Window
         _workdir.FlowDirection = FlowDirection.LeftToRight;
         _shortcut.MaxLength = 1;
         _shortcut.Width = 60;
+        _shortcut.HorizontalAlignment = _rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left;
 
         _kind.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "kind.app") });
         _kind.Items.Add(new ComboBoxItem { Content = I18n.T(lang, "kind.folder") });
@@ -168,7 +169,7 @@ public sealed class ItemDialogWindow : Window
         _kind.Background = _p.B(_p.Tile);
         _kind.SelectionChanged += (_, _) => SyncKind();
 
-        foreach (var combo in new[] { _folderMode, _window, _special })
+        foreach (var combo in new[] { _kind, _folderMode, _window, _special })
         {
             combo.Background = _p.B(_p.Tile);
             combo.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -475,7 +476,7 @@ public sealed class SettingsWindow : Window
         _p = palette ?? Palette.Dark;
         Width = 480;
         SizeToContent = SizeToContent.Height;
-        MaxHeight = 820;
+        MaxHeight = 900;
         CanResize = false;
         SystemDecorations = SystemDecorations.None;
         Background = Brushes.Transparent;
@@ -658,19 +659,28 @@ public sealed class SettingsWindow : Window
             }
         }
 
-        var files = new StackPanel
+        // the four file buttons wrap instead of running off the edge of the dialog
+        var files = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 6,
+            ItemWidth = 212,
             Margin = new Thickness(20, 2, 20, 6),
             FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
         };
-        files.Children.Add(Small("export.settings", () => Export(true)));
-        files.Children.Add(Small("import.settings", () => Import(true)));
-        files.Children.Add(Small("export.shortcuts", () => Export(false)));
-        files.Children.Add(Small("import.shortcuts", () => Import(false)));
+        foreach (var (key, act) in new (string Key, Func<System.Threading.Tasks.Task> Act)[]
+        {
+            ("export.settings", () => Export(true)),
+            ("import.settings", () => Import(true)),
+            ("export.shortcuts", () => Export(false)),
+            ("import.shortcuts", () => Import(false))
+        })
+        {
+            var b = Small(key, act);
+            b.Margin = new Thickness(0, 0, 6, 6);
+            files.Children.Add(b);
+        }
 
-        var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 8), Spacing = 6 };
+        var stack = new StackPanel { Margin = new Thickness(20, 12, 20, 6), Spacing = 5 };
         stack.Children.Add(Ui.Text(I18n.T(lang, "settings"), 14, _p.TextBrush, FontWeight.SemiBold, _rtl));
         stack.Children.Add(Row(I18n.T(lang, "settings.language"), _lang, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.theme"), _theme, lang));
