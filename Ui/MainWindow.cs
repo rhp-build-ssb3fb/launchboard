@@ -40,7 +40,8 @@ public sealed class MainWindow : Window
     private readonly StackPanel _results = new() { Spacing = 2 };
     private readonly ScrollViewer _resultsScroll;
     private readonly Grid _content = new();
-    private readonly TextBlock _statusLeft = new();
+    private readonly StackPanel _statusLeft = new() { Orientation = Orientation.Horizontal, Spacing = 6 };
+    private Border _footerBar = new();
     private readonly TextBlock _statusRight = new();
     private readonly StackPanel _footerRight = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly Border _titleBar;
@@ -239,9 +240,6 @@ public sealed class MainWindow : Window
 
     private Border BuildFooter()
     {
-        _statusLeft.FontSize = 11 * _scale;
-        _statusLeft.Foreground = _p.DimBrush;
-        _statusLeft.FontFamily = Ui.Font;
         _statusLeft.VerticalAlignment = VerticalAlignment.Center;
         _statusLeft.Margin = new Thickness(14, 0, 0, 0);
 
@@ -257,13 +255,29 @@ public sealed class MainWindow : Window
         _footerRight.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(_footerRight);
 
-        return new Border
+        _footerBar = new Border
         {
             Height = 34 * _scale,
             Background = _p.B(_p.Surface),
             BorderBrush = _p.B(_p.Line),
             BorderThickness = new Thickness(0, 1, 0, 0),
             Child = grid
+        };
+        return _footerBar;
+    }
+
+    /// <summary>One piece of footer text. Each piece keeps its own direction so mixed Arabic and English never share a run.</summary>
+    private TextBlock StatusText(string text)
+    {
+        var arabic = text.Any(c => c >= '\u0600' && c <= '\u06FF');
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = 11 * _scale,
+            FontFamily = Ui.Font,
+            Foreground = _p.DimBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            FlowDirection = arabic ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
         };
     }
 
@@ -313,7 +327,8 @@ public sealed class MainWindow : Window
         _search.FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         _searchShell.Background = _p.B(_p.Tile);
         _searchShell.BorderBrush = _p.B(_p.Line);
-        _statusLeft.Foreground = _p.DimBrush;
+        _footerBar.Background = _p.B(_p.Surface);
+        _footerBar.BorderBrush = _p.B(_p.Line);
 
         if (Content is Border root)
         {
@@ -852,10 +867,16 @@ public sealed class MainWindow : Window
         var page = _store.Active;
         var sel = _selected.Count;
         var lang = _store.Settings.Language;
-        var left = $"{page.Name} \u2022 {I18n.Count(lang, "items.count", page.Items.Count)}";
-        if (sel > 0) left += $" \u2022 {I18n.Count(lang, "selected", sel)}";
-        _statusLeft.Text = left;
+        _statusLeft.Children.Clear();
         _statusLeft.FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _statusLeft.Children.Add(StatusText(page.Name));
+        _statusLeft.Children.Add(StatusText("\u2022"));
+        _statusLeft.Children.Add(StatusText(I18n.Count(lang, "items.count", page.Items.Count)));
+        if (sel > 0)
+        {
+            _statusLeft.Children.Add(StatusText("\u2022"));
+            _statusLeft.Children.Add(StatusText(I18n.Count(lang, "selected", sel)));
+        }
 
         _footerRight.Children.Clear();
         _footerRight.Children.Add(TextButton("\u2212", () => StepScale(-0.1)));
