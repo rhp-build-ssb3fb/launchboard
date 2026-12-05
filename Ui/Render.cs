@@ -18,6 +18,7 @@ public static class Render
 {
     public static int Run(string outDir)
     {
+        try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
         Directory.CreateDirectory(outDir);
         var dataDir = Path.Combine(Path.GetTempPath(), "launchboard-render");
         Directory.CreateDirectory(dataDir);

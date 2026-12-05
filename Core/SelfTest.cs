@@ -11,6 +11,7 @@ public static class SelfTest
 
     public static int Run()
     {
+        try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
         var rows = new List<Row>();
         void Check(string name, Func<(bool ok, string detail)> fn)
         {

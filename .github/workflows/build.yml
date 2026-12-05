@@ -29,7 +29,7 @@ jobs:
         run: |
           dotnet run -c Release --no-build -- --selftest > selftest.txt 2>&1
           $code = $LASTEXITCODE
-          Get-Content selftest.txt
+          Get-Content selftest.txt -Encoding utf8
           if ($code -ne 0) { Write-Host "SELFTEST EXIT $code"; exit 1 }
           if (-not (Select-String -Path selftest.txt -Pattern 'SELFTEST PASS' -Quiet)) { Write-Host "no PASS line"; exit 1 }
 
@@ -38,7 +38,7 @@ jobs:
         run: |
           dotnet run -c Release --no-build -- --render screens > render.log 2>&1
           $code = $LASTEXITCODE
-          Get-Content render.log
+          Get-Content render.log -Encoding utf8
           if ($code -ne 0) { Write-Host "RENDER EXIT $code"; exit 1 }
           $png = Get-ChildItem screens -Filter *.png
           Write-Host "screens: $($png.Count)"

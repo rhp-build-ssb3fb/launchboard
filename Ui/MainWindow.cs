@@ -1010,6 +1010,7 @@ public sealed class MainWindow : Window
             Dispatcher.UIThread.Post(() =>
             {
                 _scale = LayoutEngine.ClampScale(_store.Settings.Scale);
+                Platform.Shell.ApplyStartup(_store.Settings.StartWithWindows);
                 RefreshAll();
             });
         });
