@@ -31,7 +31,9 @@ public static class PathTools
         try
         {
             var rel = Path.GetRelativePath(AppDir, path);
-            if (rel.StartsWith("..")) return path;
+            // Windows returns the path unchanged when the two live on different drives,
+            // so a rooted result means "not inside the app folder".
+            if (Path.IsPathRooted(rel) || rel.StartsWith("..")) return path;
             rel = rel.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar);
             return "." + Path.DirectorySeparatorChar + rel;
         }
