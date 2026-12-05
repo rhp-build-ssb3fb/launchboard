@@ -101,8 +101,8 @@ public sealed class ItemDialogWindow : Window
     private readonly TextBox _chain = new();
     private readonly StackPanel _folderRow = new();
     private readonly StackPanel _specialRow = new();
-    private readonly CheckBox _admin = new();
-    private readonly CheckBox _focus = new();
+    private readonly CheckBox _admin;
+    private readonly CheckBox _focus;
     private readonly bool _rtl;
     private readonly Palette _p;
     private readonly LauncherItem? _original;
@@ -135,7 +135,6 @@ public sealed class ItemDialogWindow : Window
         _alias.Text = source.Alias;
         _tooltip.Text = source.Tooltip;
         _shortcut.Text = source.ShortcutKey;
-        _admin.IsChecked = source.RunAsAdmin;
 
         foreach (var box in new[] { _name, _target, _args, _workdir, _alias, _tooltip, _shortcut })
         {
@@ -189,16 +188,10 @@ public sealed class ItemDialogWindow : Window
         _chain.Text = string.Join("\n", source.Chain.Select(c => c.Target + "|" + c.DelayMs));
         _chain.FlowDirection = FlowDirection.LeftToRight;
 
-        _admin.Content = I18n.T(lang, "field.admin");
-        _admin.Foreground = _p.DimBrush;
-        _admin.FontSize = 12;
-        _admin.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-
-        _focus.Content = I18n.T(lang, "field.focus");
-        _focus.Foreground = _p.DimBrush;
-        _focus.FontSize = 12;
-        _focus.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        _admin = Ui.Check(I18n.T(lang, "field.admin"), _p, _rtl);
+        _focus = Ui.Check(I18n.T(lang, "field.focus"), _p, _rtl);
         _focus.IsChecked = source.FocusIfRunning;
+        _admin.IsChecked = source.RunAsAdmin;
 
         var save = new Button
         {
@@ -272,26 +265,14 @@ public sealed class ItemDialogWindow : Window
         windowRow.Children.Add(_window);
         stack.Children.Add(windowRow);
         stack.Children.Add(Field(lang, "field.chain", _chain));
-        foreach (var cb in new[] { _focus, _admin })
+        var flags = new Grid
         {
-            if (cb.Content is string text)
-            {
-                cb.Content = new TextBlock
-                {
-                    Text = text,
-                    FontSize = 12,
-                    TextWrapping = TextWrapping.Wrap,
-                    FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
-                };
-            }
-        }
-        var flags = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Spacing = 18,
+            ColumnDefinitions = new ColumnDefinitions("*,*"),
             Margin = new Thickness(0, 4, 0, 0),
-            HorizontalAlignment = _rtl ? HorizontalAlignment.Right : HorizontalAlignment.Left
+            FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
         };
+        Grid.SetColumn(_focus, 0);
+        Grid.SetColumn(_admin, 1);
         flags.Children.Add(_focus);
         flags.Children.Add(_admin);
         stack.Children.Add(flags);
@@ -377,13 +358,13 @@ public sealed class SettingsWindow : Window
     private readonly ComboBox _theme = new();
     private readonly TextBox _hotkey = new();
     private readonly TextBox _autohide = new();
-    private readonly CheckBox _corner = new();
-    private readonly CheckBox _desktop = new();
-    private readonly CheckBox _startup = new();
-    private readonly CheckBox _loop = new();
-    private readonly CheckBox _savepin = new();
-    private readonly CheckBox _searchtip = new();
-    private readonly CheckBox _closesearch = new();
+    private readonly CheckBox _corner;
+    private readonly CheckBox _desktop;
+    private readonly CheckBox _startup;
+    private readonly CheckBox _loop;
+    private readonly CheckBox _savepin;
+    private readonly CheckBox _searchtip;
+    private readonly CheckBox _closesearch;
     private readonly TextBlock _note = new();
     private bool _changed;
 
@@ -426,25 +407,13 @@ public sealed class SettingsWindow : Window
         _hotkey.Text = store.Settings.Hotkey;
         _autohide.Text = store.Settings.AutoHideMs.ToString();
 
-        _corner.Content = I18n.T(lang, "settings.corner");
-        _desktop.Content = I18n.T(lang, "settings.desktop");
-        _startup.Content = I18n.T(lang, "settings.startup");
-        foreach (var cb in new[] { _corner, _desktop, _startup })
-        {
-            cb.Foreground = _p.DimBrush;
-            cb.FontSize = 12;
-            cb.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        }
-        _loop.Content = I18n.T(lang, "settings.loop");
-        _savepin.Content = I18n.T(lang, "settings.savepin");
-        _searchtip.Content = I18n.T(lang, "settings.searchtooltip");
-        _closesearch.Content = I18n.T(lang, "settings.closesearch");
-        foreach (var cb in new[] { _loop, _savepin, _searchtip, _closesearch })
-        {
-            cb.Foreground = _p.DimBrush;
-            cb.FontSize = 12;
-            cb.FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        }
+        _corner = Ui.Check(I18n.T(lang, "settings.corner"), _p, _rtl);
+        _desktop = Ui.Check(I18n.T(lang, "settings.desktop"), _p, _rtl);
+        _startup = Ui.Check(I18n.T(lang, "settings.startup"), _p, _rtl);
+        _loop = Ui.Check(I18n.T(lang, "settings.loop"), _p, _rtl);
+        _savepin = Ui.Check(I18n.T(lang, "settings.savepin"), _p, _rtl);
+        _searchtip = Ui.Check(I18n.T(lang, "settings.searchtooltip"), _p, _rtl);
+        _closesearch = Ui.Check(I18n.T(lang, "settings.closesearch"), _p, _rtl);
         _loop.IsChecked = store.Settings.LoopPages;
         _savepin.IsChecked = store.Settings.Pinned;
         _searchtip.IsChecked = store.Settings.SearchTooltips;
@@ -532,19 +501,6 @@ public sealed class SettingsWindow : Window
         stack.Children.Add(Row(I18n.T(lang, "settings.theme"), _theme, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.hotkey"), _hotkey, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.autohide"), _autohide, lang));
-        foreach (var cb in new[] { _corner, _desktop, _startup, _loop, _savepin, _searchtip, _closesearch })
-        {
-            if (cb.Content is string text)
-            {
-                cb.Content = new TextBlock
-                {
-                    Text = text,
-                    FontSize = 12,
-                    TextWrapping = TextWrapping.Wrap,
-                    FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
-                };
-            }
-        }
         stack.Children.Add(_corner);
         stack.Children.Add(_desktop);
         stack.Children.Add(_startup);

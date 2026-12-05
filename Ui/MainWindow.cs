@@ -112,6 +112,17 @@ public sealed class MainWindow : Window
 
     /// <summary>Cell metrics for the active page: its own item size times the zoom.</summary>
     private Metrics M => LayoutEngine.Metrics(_scale, _store.Active.Size);
+
+    /// <summary>
+    /// Column 0 sits at the right edge in Arabic so the tiles flow the same way as the tabs, the search
+    /// row and the footer. Rows stay top to bottom.
+    /// </summary>
+    private double CellLeft(int col, Metrics m)
+    {
+        var cols = Math.Max(1, _store.Settings.Columns);
+        var placed = Rtl ? cols - 1 - col : col;
+        return m.Pad + placed * m.Cell;
+    }
     private string L(string key) => I18n.T(_store.Settings.Language, key);
 
     private Control BuildRoot()
@@ -491,7 +502,7 @@ public sealed class MainWindow : Window
                 BorderThickness = new Thickness(1),
                 Cursor = new Cursor(StandardCursorType.Hand)
             };
-            Canvas.SetLeft(blank, m.Pad + col * m.Cell);
+            Canvas.SetLeft(blank, CellLeft(col, m));
             Canvas.SetTop(blank, m.Pad + row * m.Cell);
             blank.PointerPressed += (_, e) => OnTilePressed(e, item, index);
             return blank;
@@ -580,7 +591,7 @@ public sealed class MainWindow : Window
 
         tile.Child = host;
 
-        Canvas.SetLeft(tile, m.Pad + col * m.Cell);
+        Canvas.SetLeft(tile, CellLeft(col, m));
         Canvas.SetTop(tile, m.Pad + row * m.Cell);
 
         if (item.Kind == ItemKind.Folder)

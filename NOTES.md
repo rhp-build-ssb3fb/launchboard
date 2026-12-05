@@ -3,6 +3,7 @@
 A Windows launcher with CLaunch's feature set, plus the three things he asked for.
 
 **What changed in 1.0.2**
+- **Arabic layout**: every screen flows right to left, tiles included, so the first item sits at the right edge and each row fills from there. Checkbox rows put the box against the right edge beside its label, tinted with the theme accent instead of the system blue.
 - **Five themes**: Dark (the default on first launch), Light, Midnight, Sand and High contrast, switched from Settings or the tray menu, remembered between runs.
 - **Item size per page**: small, medium or large, set from the footer button and stored with the page, on top of the existing zoom.
 - **More of CLaunch**: a folder can open as a menu of its contents; special items (pin, options, exit, recent items, the power menu, and the usual special folders); chain launch; recent items; duplicate, sort, insert an empty button or row; launch every item in a page; per-item window state; `<clipboard>` in the arguments; focus the window of a program that is already running instead of opening a second copy; convert paths between relative and absolute for a portable folder; refresh icons; a copyable hotkey list; drop files onto a folder button to copy them in; loop page switching; the pinned state survives a restart; search can look inside tooltips and closes after a launch.

@@ -223,6 +223,88 @@ public static class Ui
         };
     }
 
+    /// <summary>
+    /// A checkbox that keeps the box and its label together as one pair: the box sits at the row's right
+    /// edge in Arabic with the label beside it, and the box takes the theme accent instead of the system blue.
+    /// </summary>
+    public static CheckBox Check(string label, Palette p, bool rtl, double size = 12)
+    {
+        var cb = new CheckBox
+        {
+            FontFamily = Font,
+            FontSize = size,
+            Foreground = p.DimBrush,
+            Padding = new Thickness(0),
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            Content = new TextBlock
+            {
+                Text = label,
+                FontSize = size,
+                FontFamily = Font,
+                Foreground = p.DimBrush,
+                TextWrapping = TextWrapping.Wrap,
+                FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+                TextAlignment = rtl ? TextAlignment.Right : TextAlignment.Left,
+                VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+            }
+        };
+        cb.Template = new Avalonia.Controls.Templates.FuncControlTemplate<CheckBox>((c, _) => CheckVisual(c, p));
+        return cb;
+    }
+
+    private static Control CheckVisual(CheckBox c, Palette p)
+    {
+        var tick = new Path
+        {
+            Data = Geometry.Parse(Glyphs.Check),
+            Stroke = Brushes.White,
+            StrokeThickness = 2,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Stretch = Stretch.Uniform,
+            Margin = new Thickness(3),
+            IsVisible = c.IsChecked == true
+        };
+        var box = new Border
+        {
+            Name = "PART_Box",
+            Width = 17,
+            Height = 17,
+            CornerRadius = new CornerRadius(4.5),
+            BorderThickness = new Thickness(1.4),
+            BorderBrush = p.B(c.IsChecked == true ? p.Accent : p.Line),
+            Background = c.IsChecked == true ? p.B(p.Accent) : Brushes.Transparent,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Child = tick
+        };
+        var label = new Avalonia.Controls.Presenters.ContentPresenter
+        {
+            Content = c.Content,
+            Margin = new Thickness(7, 0, 7, 0),
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        var row = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+            Background = Brushes.Transparent
+        };
+        Grid.SetColumn(box, 0);
+        Grid.SetColumn(label, 1);
+        row.Children.Add(box);
+        row.Children.Add(label);
+
+        void Sync()
+        {
+            var on = c.IsChecked == true;
+            box.Background = on ? p.B(p.Accent) : Brushes.Transparent;
+            box.BorderBrush = p.B(on ? p.Accent : p.Line);
+            tick.IsVisible = on;
+        }
+        c.IsCheckedChanged += (_, _) => Sync();
+        return row;
+    }
+
     public static Border Card(IBrush background, IBrush border, double radius, double thickness = 1)
     {
         return new Border
