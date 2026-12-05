@@ -12,7 +12,7 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--selftest")
-            return Core.SelfTest.Run();
+            return Core.SelfTest.Run(args.Length > 1 ? args[1] : null);
 
         if (args.Length > 1 && args[0] == "--render")
         {

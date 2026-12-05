@@ -27,7 +27,7 @@ jobs:
       - name: Selftest
         shell: pwsh
         run: |
-          dotnet run -c Release --no-build -- --selftest > selftest.txt 2>&1
+          dotnet run -c Release --no-build -- --selftest selftest.txt > selftest.log 2>&1
           $code = $LASTEXITCODE
           Get-Content selftest.txt -Encoding utf8
           if ($code -ne 0) { Write-Host "SELFTEST EXIT $code"; exit 1 }

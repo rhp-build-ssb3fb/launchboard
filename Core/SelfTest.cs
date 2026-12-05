@@ -9,7 +9,7 @@ public static class SelfTest
 {
     private sealed record Row(string Name, bool Pass, string Detail);
 
-    public static int Run()
+    public static int Run(string? outPath = null)
     {
         try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
         var rows = new List<Row>();
@@ -224,18 +224,23 @@ public static class SelfTest
             return (I18n.IsRtl("ar") && !I18n.IsRtl("en"), "ar -> rtl, en -> ltr");
         });
 
-        Console.WriteLine("LaunchBoard selftest");
-        Console.WriteLine(new string('-', 78));
+        var report = new System.Text.StringBuilder();
+        report.AppendLine("LaunchBoard selftest");
+        report.AppendLine(new string('-', 78));
         foreach (var r in rows)
-            Console.WriteLine($"{(r.Pass ? "PASS" : "FAIL")}  {r.Name,-22}  {r.Detail}");
-        Console.WriteLine(new string('-', 78));
+            report.AppendLine($"{(r.Pass ? "PASS" : "FAIL")}  {r.Name,-22}  {r.Detail}");
+        report.AppendLine(new string('-', 78));
         var passed = rows.Count(r => r.Pass);
-        if (passed == rows.Count)
+        var ok = passed == rows.Count;
+        report.AppendLine(ok ? $"SELFTEST PASS {passed}/{rows.Count}" : $"SELFTEST FAIL {rows.Count - passed}/{rows.Count}");
+
+        var text = report.ToString();
+        Console.Write(text);
+        if (!string.IsNullOrWhiteSpace(outPath))
         {
-            Console.WriteLine($"SELFTEST PASS {passed}/{rows.Count}");
-            return 0;
+            try { File.WriteAllText(outPath!, text, new System.Text.UTF8Encoding(false)); }
+            catch (Exception ex) { Console.WriteLine("could not write " + outPath + ": " + ex.Message); }
         }
-        Console.WriteLine($"SELFTEST FAIL {rows.Count - passed}/{rows.Count}");
-        return 1;
+        return ok ? 0 : 1;
     }
 }
