@@ -631,7 +631,16 @@ public sealed class MainWindow : Window
         if (_lastClickId == item.Id && (now - _lastClick).TotalMilliseconds < 420)
         {
             _lastClick = DateTime.MinValue;
-            Launch(item);
+            if (item.IsMenu)
+            {
+                var tile = _tiles.FirstOrDefault(t => t.Item.Id == item.Id).Tile;
+                if (tile is not null) ShowSubmenu(item, tile);
+                else Launch(item);
+            }
+            else
+            {
+                Launch(item);
+            }
             return;
         }
         _lastClick = now;
@@ -703,12 +712,15 @@ public sealed class MainWindow : Window
             mi.Click += (_, _) => MoveSelectionToPage(target.Id);
             move.Items.Add(mi);
         }
+        var group = new MenuItem { Header = L("group.submenu") };
+        group.Click += (_, _) => GroupIntoSubmenu();
         var del = new MenuItem { Header = L("delete") };
         del.Click += (_, _) => DeleteSelection();
         menu.Items.Add(open);
         menu.Items.Add(props);
         menu.Items.Add(rename);
         if (move.Items.Count > 0) menu.Items.Add(move);
+        menu.Items.Add(group);
         menu.Items.Add(del);
         menu.Open(this);
     }
@@ -736,6 +748,49 @@ public sealed class MainWindow : Window
         Save();
         RefreshGrid();
         RefreshStatus();
+    }
+
+    private void ShowSubmenu(LauncherItem menuItem, Control anchor)
+    {
+        var menu = new ContextMenu();
+        if (menuItem.Children.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = "\u2014", IsEnabled = false });
+        }
+        foreach (var child in menuItem.Children)
+        {
+            var c = child;
+            var mi = new MenuItem { Header = c.Name };
+            mi.Click += (_, _) => Launch(c);
+            menu.Items.Add(mi);
+        }
+        menu.Open(anchor);
+    }
+
+    private void GroupIntoSubmenu()
+    {
+        var page = _store.Active;
+        var picked = page.Items.Where(i => _selected.Contains(i.Id)).ToList();
+        if (picked.Count == 0) return;
+        var dialog = new TextPromptWindow(L("group.submenu"), L("kind.menu"), Rtl);
+        dialog.ShowDialog<string?>(this).ContinueWith(t =>
+        {
+            var name = t.Result;
+            Dispatcher.UIThread.Post(() =>
+            {
+                _undo.Push("group", _store);
+                var firstIndex = page.Items.FindIndex(i => picked.Any(p => p.Id == i.Id));
+                var menu = new LauncherItem { Name = string.IsNullOrWhiteSpace(name) ? L("kind.menu") : name!, Kind = ItemKind.Menu };
+                menu.Children.AddRange(picked);
+                foreach (var it in picked) page.Items.Remove(it);
+                page.Items.Insert(Math.Clamp(firstIndex, 0, page.Items.Count), menu);
+                _selected.Clear();
+                _selected.Add(menu.Id);
+                Save();
+                RefreshGrid();
+                RefreshStatus();
+            });
+        });
     }
 
     private void RefreshResults()
@@ -1038,6 +1093,31 @@ public sealed class MainWindow : Window
             return;
         }
 
+        if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down)
+        {
+            var items = _store.Active.Items;
+            if (items.Count > 0)
+            {
+                var cur = items.FindIndex(i => _selected.Contains(i.Id));
+                if (cur < 0) cur = 0;
+                var cols = Math.Max(1, _store.Settings.Columns);
+                var next = e.Key switch
+                {
+                    Key.Left => cur - 1,
+                    Key.Right => cur + 1,
+                    Key.Up => cur - cols,
+                    _ => cur + cols
+                };
+                next = Math.Clamp(next, 0, items.Count - 1);
+                _selected.Clear();
+                _selected.Add(items[next].Id);
+                _anchorId = items[next].Id;
+                RefreshGrid();
+                RefreshStatus();
+            }
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Delete) { DeleteSelection(); e.Handled = true; return; }
         if (e.Key == Key.F2 && _selected.Count == 1)
         {

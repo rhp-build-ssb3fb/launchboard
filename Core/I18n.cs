@@ -24,6 +24,7 @@ public static class I18n
         ["undo"] = ("تراجع", "Undo"),
         ["redo"] = ("إعادة", "Redo"),
         ["delete"] = ("حذف", "Delete"),
+        ["group.submenu"] = ("تجميع في قائمة فرعية", "Group into submenu"),
         ["rename"] = ("تغيير الاسم", "Rename"),
         ["properties"] = ("الخصائص", "Properties"),
         ["move.to.page"] = ("نقل إلى صفحة", "Move to page"),
