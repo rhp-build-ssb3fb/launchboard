@@ -293,10 +293,9 @@ public static class SelfTest
         {
             var dir = Path.Combine(Path.GetTempPath(), "launchboard-icon-check");
             Directory.CreateDirectory(dir);
-            var icon = LaunchBoard.Platform.IconCache.GetFolder(dir, 48);
-            if (!OperatingSystem.IsWindows()) return (icon is null, "not Windows, the drawn glyph is used");
-            return (icon is not null && icon.PixelSize.Width >= 32,
-                icon is null ? "the shell gave nothing" : $"{icon.PixelSize.Width}x{icon.PixelSize.Height} from the shell");
+            var report = LaunchBoard.Platform.IconCache.ProbeFolder(dir);
+            if (!OperatingSystem.IsWindows()) return (report == "not Windows", "not Windows, the drawn glyph is used");
+            return (report.Contains(" from image list "), report);
         });
 
         Check("i18n.direction", () =>

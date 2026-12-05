@@ -168,4 +168,49 @@ public static class IconCache
             DestroyIcon(plain.hIcon);
         }
     }
+
+    /// <summary>
+    /// Reports what the shell hands back for a folder without building a UI bitmap, so the selftest can
+    /// check the shell lookup in a plain console run where no drawing backend exists.
+    /// </summary>
+    public static string ProbeFolder(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return "not Windows";
+        var attrs = FILE_ATTRIBUTE_DIRECTORY;
+        var info = new SHFILEINFO();
+        var flags = SHGFI_SYSICONINDEX;
+        if (!Directory.Exists(path)) flags |= SHGFI_USEFILEATTRIBUTES;
+        if (SHGetFileInfo(path, attrs, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), flags) == IntPtr.Zero) return "SHGetFileInfo gave nothing";
+
+        var iid = typeof(IImageList).GUID;
+        foreach (var shil in new[] { SHIL_JUMBO, SHIL_EXTRALARGE, SHIL_LARGE })
+        {
+            IImageList? list = null;
+            try
+            {
+                if (SHGetImageList(shil, ref iid, out list) != 0 || list is null) continue;
+                var hIcon = IntPtr.Zero;
+                if (list.GetIcon(info.iIcon, ILD_TRANSPARENT, out hIcon) != 0 || hIcon == IntPtr.Zero) continue;
+                try
+                {
+                    using var icon = System.Drawing.Icon.FromHandle(hIcon);
+                    using var bmp = icon.ToBitmap();
+                    return $"{bmp.Width}x{bmp.Height} from image list {shil}";
+                }
+                finally
+                {
+                    DestroyIcon(hIcon);
+                }
+            }
+            catch (Exception ex)
+            {
+                return "threw " + ex.GetType().Name + ": " + ex.Message;
+            }
+            finally
+            {
+                if (list is not null) Marshal.ReleaseComObject(list);
+            }
+        }
+        return "no image list gave an icon";
+    }
 }
