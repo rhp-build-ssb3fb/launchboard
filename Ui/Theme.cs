@@ -1,0 +1,175 @@
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Shapes;
+using Avalonia.Media;
+
+namespace LaunchBoard.Ui;
+
+public sealed class Palette
+{
+    public Color Window { get; init; }
+    public Color Surface { get; init; }
+    public Color Tile { get; init; }
+    public Color TileHover { get; init; }
+    public Color Line { get; init; }
+    public Color Text { get; init; }
+    public Color Dim { get; init; }
+    public Color Accent { get; init; }
+    public Color AccentSoft { get; init; }
+    public Color Shadow { get; init; }
+
+    public static Palette Dark => new()
+    {
+        Window = Color.Parse("#0F1319"),
+        Surface = Color.Parse("#151A21"),
+        Tile = Color.Parse("#1B222B"),
+        TileHover = Color.Parse("#232C37"),
+        Line = Color.Parse("#2A3441"),
+        Text = Color.Parse("#EAF0F7"),
+        Dim = Color.Parse("#93A1B1"),
+        Accent = Color.Parse("#3B82F6"),
+        AccentSoft = Color.Parse("#1E3A8A"),
+        Shadow = Color.Parse("#99000000"),
+    };
+
+    public static Palette Light => new()
+    {
+        Window = Color.Parse("#F4F6FA"),
+        Surface = Color.Parse("#FFFFFF"),
+        Tile = Color.Parse("#F1F4F9"),
+        TileHover = Color.Parse("#E6ECF5"),
+        Line = Color.Parse("#D3DBE6"),
+        Text = Color.Parse("#101720"),
+        Dim = Color.Parse("#5C6B7C"),
+        Accent = Color.Parse("#2563EB"),
+        AccentSoft = Color.Parse("#DBE6FD"),
+        Shadow = Color.Parse("#33000000"),
+    };
+
+    public static Palette For(string theme) => theme == "light" ? Light : Dark;
+
+    public IBrush B(Color c) => new SolidColorBrush(c);
+    public IBrush TextBrush => B(Text);
+    public IBrush DimBrush => B(Dim);
+}
+
+public static class Glyphs
+{
+    public const string App = "M3,4 H21 V20 H3 Z M7,8 H17 V9.6 H7 Z M7,12 H17 V13.6 H7 Z";
+    public const string Folder = "M2,6 H9 L11,8 H22 V20 H2 Z";
+    public const string Url = "M12,2 A10,10 0 1 0 12,22 A10,10 0 1 0 12,2 M2,12 H22 M12,2 C7,7 7,17 12,22 M12,2 C17,7 17,17 12,22";
+    public const string Doc = "M6,2 H14 L19,7 V22 H6 Z M14,2 V7 H19";
+    public const string Menu = "M3,5 H21 M3,12 H21 M3,19 H21";
+    public const string Search = "M11,4 A7,7 0 1 0 11,18 A7,7 0 1 0 11,4 M16,16 L21,21";
+    public const string Gear = "M12,8 A4,4 0 1 0 12,16 A4,4 0 1 0 12,8 M12,2 V4 M12,20 V22 M2,12 H4 M20,12 H22 M5,5 L6.5,6.5 M17.5,17.5 L19,19 M19,5 L17.5,6.5 M6.5,17.5 L5,19";
+    public const string Close = "M5,5 L19,19 M19,5 L5,19";
+    public const string Pin = "M12,3 V13 M8,13 H16 L14,20 H10 Z";
+    public const string Undo = "M8,5 L4,9 L8,13 M4,9 H14 A5,5 0 0 1 14,19 H9";
+    public const string Redo = "M16,5 L20,9 L16,13 M20,9 H10 A5,5 0 0 0 10,19 H15";
+    public const string Plus = "M12,5 V19 M5,12 H19";
+    public const string Check = "M5,13 L10,18 L19,6";
+
+    public static Avalonia.Controls.Shapes.Path Make(string data, IBrush brush, double size, double thickness = 1.8)
+    {
+        var p = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(data),
+            Stroke = brush,
+            StrokeThickness = thickness,
+            Stretch = Stretch.Uniform,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round,
+            Width = size,
+            Height = size,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+        return p;
+    }
+
+    public static string For(LaunchBoard.Core.ItemKind kind) => kind switch
+    {
+        LaunchBoard.Core.ItemKind.Folder => Folder,
+        LaunchBoard.Core.ItemKind.Url => Url,
+        LaunchBoard.Core.ItemKind.Doc => Doc,
+        LaunchBoard.Core.ItemKind.Menu => Menu,
+        _ => App
+    };
+
+    public static Color ColorFor(LaunchBoard.Core.ItemKind kind) => kind switch
+    {
+        LaunchBoard.Core.ItemKind.Folder => Color.Parse("#F0A72B"),
+        LaunchBoard.Core.ItemKind.Url => Color.Parse("#2DD4BF"),
+        LaunchBoard.Core.ItemKind.Doc => Color.Parse("#A78BFA"),
+        LaunchBoard.Core.ItemKind.Menu => Color.Parse("#4ADE80"),
+        _ => Color.Parse("#60A5FA")
+    };
+}
+
+public static class Ui
+{
+    public static readonly FontFamily Font = FontFamily.Parse("Segoe UI, Noto Sans Arabic, Inter, sans-serif");
+
+    public static TextBlock Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal,
+        bool rtl = false, TextAlignment align = TextAlignment.Left)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            Foreground = brush,
+            FontWeight = weight,
+            FontFamily = Font,
+            TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            TextAlignment = align,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+    }
+
+    /// <summary>A path or URL must stay left-to-right even inside an Arabic layout.</summary>
+    public static TextBlock PathText(string text, double size, IBrush brush)
+    {
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            Foreground = brush,
+            FontFamily = Font,
+            FlowDirection = FlowDirection.LeftToRight,
+            TextAlignment = TextAlignment.Left,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+    }
+
+    /// <summary>Direction follows the text itself: Arabic content right-to-left, Latin paths left-to-right.</summary>
+    public static TextBlock AutoText(string text, double size, IBrush brush)
+    {
+        var rtl = text.Any(c => c >= '\u0600' && c <= '\u06FF');
+        return new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            Foreground = brush,
+            FontFamily = Font,
+            FlowDirection = rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            TextAlignment = rtl ? TextAlignment.Right : TextAlignment.Left,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center
+        };
+    }
+
+    public static Border Card(IBrush background, IBrush border, double radius, double thickness = 1)
+    {
+        return new Border
+        {
+            Background = background,
+            BorderBrush = border,
+            BorderThickness = new Thickness(thickness),
+            CornerRadius = new CornerRadius(radius)
+        };
+    }
+}

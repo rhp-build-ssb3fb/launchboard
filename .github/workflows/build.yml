@@ -1,0 +1,84 @@
+name: build
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build -c Release --no-restore
+
+      - name: Selftest
+        shell: pwsh
+        run: |
+          dotnet run -c Release --no-build -- --selftest > selftest.txt 2>&1
+          $code = $LASTEXITCODE
+          Get-Content selftest.txt
+          if ($code -ne 0) { Write-Host "SELFTEST EXIT $code"; exit 1 }
+          if (-not (Select-String -Path selftest.txt -Pattern 'SELFTEST PASS' -Quiet)) { Write-Host "no PASS line"; exit 1 }
+
+      - name: Render screens
+        shell: pwsh
+        run: |
+          dotnet run -c Release --no-build -- --render screens > render.log 2>&1
+          $code = $LASTEXITCODE
+          Get-Content render.log
+          if ($code -ne 0) { Write-Host "RENDER EXIT $code"; exit 1 }
+          $png = Get-ChildItem screens -Filter *.png
+          Write-Host "screens: $($png.Count)"
+          if ($png.Count -lt 8) { Write-Host "too few screens"; exit 1 }
+          $tiny = $png | Where-Object { $_.Length -lt 3000 }
+          if ($tiny) { Write-Host "blank screens: $($tiny.Name -join ', ')"; exit 1 }
+
+      - name: Publish
+        run: >
+          dotnet publish -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -o dist
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $v = "1.0.0"
+          Copy-Item dist/LaunchBoard.exe "artifacts/LaunchBoard-$v-win-x64.exe"
+          Compress-Archive -Path dist/* -DestinationPath "artifacts/LaunchBoard-$v-win-x64-portable.zip" -Force
+          Copy-Item selftest.txt artifacts/selftest.txt
+          Get-ChildItem screens -Filter *.png | ForEach-Object { Copy-Item $_.FullName "artifacts/$($_.Name)" }
+          Get-ChildItem artifacts | Select-Object Name, Length
+
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v1.0.0"
+          $files = (Get-ChildItem artifacts | ForEach-Object { "artifacts/" + $_.Name })
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "LaunchBoard 1.0.0" --notes-file NOTES.md
+          }
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: launchboard-build
+          path: artifacts/*
