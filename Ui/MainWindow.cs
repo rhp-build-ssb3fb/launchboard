@@ -1000,7 +1000,9 @@ public sealed class MainWindow : Window
         var rows = Math.Max(1, _store.Settings.Rows);
         var width = LayoutEngine.ContentWidth(cols, m) + 2;
         var height = 34 * _scale + 44 * _scale + 42 * _scale + LayoutEngine.ContentHeight(rows, m) + 34 * _scale + 4;
-        Width = Math.Max(320, width);
+        MinWidth = 560;
+        MinHeight = 380;
+        Width = Math.Max(560, width);
         Height = Math.Max(240, height);
         _content.Width = width;
         _content.Height = LayoutEngine.ContentHeight(rows, m);

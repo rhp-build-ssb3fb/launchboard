@@ -119,7 +119,8 @@ public sealed class ItemDialogWindow : Window
         _original = item;
         _p = palette ?? Palette.Dark;
         Width = 520;
-        Height = 820;
+        SizeToContent = SizeToContent.Height;
+        MaxHeight = 900;
         CanResize = false;
         SystemDecorations = SystemDecorations.None;
         Background = Brushes.Transparent;
@@ -236,15 +237,15 @@ public sealed class ItemDialogWindow : Window
         stack.Children.Add(Field(lang, "field.name", _name));
         stack.Children.Add(Field(lang, "field.target", _target));
         var kindRow = new StackPanel { Spacing = 4 };
-        kindRow.Children.Add(Ui.Text(I18n.T(lang, "field.kind"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        kindRow.Children.Add(Ui.Text(I18n.T(lang, "field.kind"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
         kindRow.Children.Add(_kind);
         stack.Children.Add(kindRow);
         _folderRow = new StackPanel { Spacing = 4 };
-        _folderRow.Children.Add(Ui.Text(I18n.T(lang, "field.folder.mode"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        _folderRow.Children.Add(Ui.Text(I18n.T(lang, "field.folder.mode"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
         _folderRow.Children.Add(_folderMode);
         stack.Children.Add(_folderRow);
         _specialRow = new StackPanel { Spacing = 4 };
-        _specialRow.Children.Add(Ui.Text(I18n.T(lang, "field.special"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        _specialRow.Children.Add(Ui.Text(I18n.T(lang, "field.special"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
         _specialRow.Children.Add(_special);
         stack.Children.Add(_specialRow);
         stack.Children.Add(Field(lang, "field.args", _args));
@@ -267,10 +268,23 @@ public sealed class ItemDialogWindow : Window
         pair.Children.Add(scCell);
         stack.Children.Add(pair);
         var windowRow = new StackPanel { Spacing = 4 };
-        windowRow.Children.Add(Ui.Text(I18n.T(lang, "field.window"), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        windowRow.Children.Add(Ui.Text(I18n.T(lang, "field.window"), 12, _p.DimBrush, FontWeight.Normal, _rtl));
         windowRow.Children.Add(_window);
         stack.Children.Add(windowRow);
         stack.Children.Add(Field(lang, "field.chain", _chain));
+        foreach (var cb in new[] { _focus, _admin })
+        {
+            if (cb.Content is string text)
+            {
+                cb.Content = new TextBlock
+                {
+                    Text = text,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+                };
+            }
+        }
         var flags = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -285,7 +299,7 @@ public sealed class ItemDialogWindow : Window
         var root = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Bottom);
         root.Children.Add(buttons);
-        root.Children.Add(new ScrollViewer { Content = stack });
+        root.Children.Add(new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
 
         Content = new Border
         {
@@ -315,7 +329,7 @@ public sealed class ItemDialogWindow : Window
     private Control Field(string lang, string key, Control input)
     {
         var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(Ui.Text(I18n.T(lang, key), 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        panel.Children.Add(Ui.Text(I18n.T(lang, key), 12, _p.DimBrush, FontWeight.Normal, _rtl));
         panel.Children.Add(input);
         return panel;
     }
@@ -380,7 +394,8 @@ public sealed class SettingsWindow : Window
         _rtl = rtl;
         _p = palette ?? Palette.Dark;
         Width = 480;
-        Height = 700;
+        SizeToContent = SizeToContent.Height;
+        MaxHeight = 820;
         CanResize = false;
         SystemDecorations = SystemDecorations.None;
         Background = Brushes.Transparent;
@@ -517,6 +532,19 @@ public sealed class SettingsWindow : Window
         stack.Children.Add(Row(I18n.T(lang, "settings.theme"), _theme, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.hotkey"), _hotkey, lang));
         stack.Children.Add(Row(I18n.T(lang, "settings.autohide"), _autohide, lang));
+        foreach (var cb in new[] { _corner, _desktop, _startup, _loop, _savepin, _searchtip, _closesearch })
+        {
+            if (cb.Content is string text)
+            {
+                cb.Content = new TextBlock
+                {
+                    Text = text,
+                    FontSize = 12,
+                    TextWrapping = TextWrapping.Wrap,
+                    FlowDirection = _rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+                };
+            }
+        }
         stack.Children.Add(_corner);
         stack.Children.Add(_desktop);
         stack.Children.Add(_startup);
@@ -529,7 +557,7 @@ public sealed class SettingsWindow : Window
         var root = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Bottom);
         root.Children.Add(buttons);
-        root.Children.Add(new ScrollViewer { Content = stack });
+        root.Children.Add(new ScrollViewer { Content = stack, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
 
         Content = new Border
         {
@@ -546,7 +574,7 @@ public sealed class SettingsWindow : Window
     private Control Row(string label, Control input, string lang)
     {
         var panel = new StackPanel { Spacing = 4 };
-        panel.Children.Add(Ui.Text(label, 11, _p.DimBrush, FontWeight.Normal, _rtl));
+        panel.Children.Add(Ui.Text(label, 12, _p.DimBrush, FontWeight.Normal, _rtl));
         panel.Children.Add(input);
         return panel;
     }

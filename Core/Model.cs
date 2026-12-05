@@ -169,31 +169,31 @@ public sealed class Store
         var apps = new Page { Name = "التطبيقات" };
         apps.Items.AddRange(new[]
         {
-            new LauncherItem { Name = "Chrome", Kind = ItemKind.App, Target = @"C:\Program Files\Google\Chrome\Application\chrome.exe", Alias = "browser internet متصفح", ShortcutKey = "c", UseCount = 34 },
-            new LauncherItem { Name = "Visual Studio Code", Kind = ItemKind.App, Target = @"C:\Users\ahmed\AppData\Local\Programs\Microsoft VS Code\Code.exe", Alias = "vscode editor كود", ShortcutKey = "v", UseCount = 21 },
-            new LauncherItem { Name = "Terminal", Kind = ItemKind.App, Target = @"C:\Windows\System32\wt.exe", Alias = "cmd shell طرفية", ShortcutKey = "t", UseCount = 12 },
-            new LauncherItem { Name = "Explorer", Kind = ItemKind.App, Target = @"C:\Windows\explorer.exe", Alias = "files مستكشف", ShortcutKey = "e", UseCount = 9 },
-            new LauncherItem { Name = "Notepad", Kind = ItemKind.App, Target = @"C:\Windows\System32\notepad.exe", Alias = "text مفكرة", UseCount = 4 },
-            new LauncherItem { Name = "Calculator", Kind = ItemKind.App, Target = @"C:\Windows\System32\calc.exe", Alias = "حاسبة حساب", UseCount = 2 },
+            new LauncherItem { Name = "Chrome", Kind = ItemKind.App, Target = @"C:\Program Files\Google\Chrome\Application\chrome.exe", Alias = "browser internet متصفح", ShortcutKey = "c" },
+            new LauncherItem { Name = "Visual Studio Code", Kind = ItemKind.App, Target = @"C:\Users\ahmed\AppData\Local\Programs\Microsoft VS Code\Code.exe", Alias = "vscode editor كود", ShortcutKey = "v" },
+            new LauncherItem { Name = "Terminal", Kind = ItemKind.App, Target = @"C:\Windows\System32\wt.exe", Alias = "cmd shell طرفية", ShortcutKey = "t" },
+            new LauncherItem { Name = "Explorer", Kind = ItemKind.App, Target = @"C:\Windows\explorer.exe", Alias = "files مستكشف", ShortcutKey = "e" },
+            new LauncherItem { Name = "Notepad", Kind = ItemKind.App, Target = @"C:\Windows\System32\notepad.exe", Alias = "text مفكرة" },
+            new LauncherItem { Name = "Calculator", Kind = ItemKind.App, Target = @"C:\Windows\System32\calc.exe", Alias = "حاسبة حساب" },
             new LauncherItem { Name = "Settings", Kind = ItemKind.App, Target = "ms-settings:", Alias = "windows إعدادات" },
             new LauncherItem { Name = "Task Manager", Kind = ItemKind.App, Target = @"C:\Windows\System32\Taskmgr.exe", Alias = "processes مهام" },
         });
         var work = new Page { Name = "العمل" };
         work.Items.AddRange(new[]
         {
-            new LauncherItem { Name = "مشاريع العمل", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Projects", Alias = "code مشروع", UseCount = 18, FolderMode = FolderOpen.Menu },
-            new LauncherItem { Name = "مكتبة الكتب", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Documents\Books", Alias = "pdf كتب", UseCount = 11 },
-            new LauncherItem { Name = "التنزيلات", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Downloads", Alias = "تحميل", UseCount = 8 },
-            new LauncherItem { Name = "مكتبة الصور", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Pictures\Library", Alias = "photos صور", UseCount = 5 },
+            new LauncherItem { Name = "مشاريع العمل", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Projects", Alias = "code مشروع", FolderMode = FolderOpen.Menu },
+            new LauncherItem { Name = "مكتبة الكتب", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Documents\Books", Alias = "pdf كتب" },
+            new LauncherItem { Name = "التنزيلات", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Downloads", Alias = "تحميل" },
+            new LauncherItem { Name = "مكتبة الصور", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Pictures\Library", Alias = "photos صور" },
             new LauncherItem { Name = "المستندات", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Documents", Alias = "مستندات" },
-            new LauncherItem { Name = "GitHub", Kind = ItemKind.Url, Target = "https://github.com", Alias = "git repos", UseCount = 7 },
+            new LauncherItem { Name = "GitHub", Kind = ItemKind.Url, Target = "https://github.com", Alias = "git repos" },
             new LauncherItem { Name = "Drive", Kind = ItemKind.Url, Target = "https://drive.google.com", Alias = "google files" },
-            new LauncherItem { Name = "البريد", Kind = ItemKind.Url, Target = "https://mail.google.com", Alias = "gmail mail", UseCount = 15 },
+            new LauncherItem { Name = "البريد", Kind = ItemKind.Url, Target = "https://mail.google.com", Alias = "gmail mail" },
         });
         var media = new Page { Name = "الوسائط" };
         media.Items.AddRange(new[]
         {
-            new LauncherItem { Name = "مشغل الوسائط", Kind = ItemKind.App, Target = @"C:\Program Files\Windows Media Player\wmplayer.exe", Alias = "media فيديو", UseCount = 6 },
+            new LauncherItem { Name = "مشغل الوسائط", Kind = ItemKind.App, Target = @"C:\Program Files\Windows Media Player\wmplayer.exe", Alias = "media فيديو" },
             new LauncherItem { Name = "مكتبة الموسيقى", Kind = ItemKind.Folder, Target = @"C:\Users\ahmed\Music", Alias = "music أغاني" },
             new LauncherItem { Name = "يوتيوب", Kind = ItemKind.Url, Target = "https://youtube.com", Alias = "video فيديو" },
             new LauncherItem { Name = "قائمة الطاقة", Kind = ItemKind.Special, SpecialAction = "power", Alias = "power shutdown إيقاف" },
