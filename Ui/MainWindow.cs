@@ -45,6 +45,8 @@ public sealed class MainWindow : Window
     private readonly TextBlock _statusRight = new();
     private readonly StackPanel _footerRight = new() { Orientation = Orientation.Horizontal, Spacing = 4 };
     private readonly Border _titleBar;
+    private Grid _titleGrid = null!;
+    private Grid _footerGrid = null!;
     private readonly TextBlock _caption = new();
     private readonly Border _searchShell;
     private readonly TextBlock _titleText = new();
@@ -144,6 +146,7 @@ public sealed class MainWindow : Window
             BorderThickness = new Thickness(0, 0, 0, 1)
         };
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        _titleGrid = grid;
         _titleText.Text = L("app.name");
         _titleText.Foreground = _p.TextBrush;
         _titleText.FontFamily = Ui.Font;
@@ -249,6 +252,7 @@ public sealed class MainWindow : Window
         _statusRight.VerticalAlignment = VerticalAlignment.Center;
 
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), FlowDirection = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight };
+        _footerGrid = grid;
         grid.Children.Add(_statusLeft);
         Grid.SetColumn(_footerRight, 1);
         _footerRight.Margin = new Thickness(0, 0, 10, 0);
@@ -316,6 +320,7 @@ public sealed class MainWindow : Window
         if (Application.Current is not null)
             Application.Current.RequestedThemeVariant = _store.Settings.Theme == "light" ? ThemeVariant.Light : ThemeVariant.Dark;
 
+        ApplyDirection();
         _titleText.Text = L("app.name");
         _titleText.Foreground = _p.TextBrush;
         _caption.Foreground = _p.DimBrush;
@@ -335,6 +340,22 @@ public sealed class MainWindow : Window
             root.Background = _p.B(_p.Window);
             root.BorderBrush = _p.B(_p.Line);
         }
+    }
+
+    /// <summary>
+    /// Re-applies the layout direction to the chrome that is built once at startup, so switching the
+    /// interface language mirrors the title bar and the footer straight away instead of after a restart.
+    /// </summary>
+    private void ApplyDirection()
+    {
+        var dir = Rtl ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        if (_titleGrid is not null) _titleGrid.FlowDirection = dir;
+        if (_footerGrid is not null) _footerGrid.FlowDirection = dir;
+        var lead = new Thickness(14, 0, 0, 0);
+        var trail = new Thickness(0, 0, 14, 0);
+        _caption.Margin = Rtl ? trail : lead;
+        _statusLeft.Margin = Rtl ? trail : lead;
+        _footerRight.Margin = Rtl ? new Thickness(10, 0, 0, 0) : new Thickness(0, 0, 10, 0);
     }
 
     private void RefreshTabs()
